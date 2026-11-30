@@ -1,7 +1,7 @@
 import type { Library, PlanItem } from "@loadout/core";
 import { receipt } from "@loadout/core/testing";
 import { flushPromises } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useViewStore } from "../stores/views.ts";
 import { mountView } from "../testing/mountView.ts";
 import SyncView from "./SyncView.vue";
@@ -71,15 +71,15 @@ describe("UI-38: sync", () => {
     expect(wrapper.findAll(".sync__item--changed .sync__name").map((n) => n.text())).toEqual(["tidy", "lint"]);
     expect(wrapper.text()).toContain("Loadout didn't install the copies at these destinations, so sync never overwrites them.");
 
-    await press(wrapper, "Sync 2");
+    await press(wrapper, "Sync");
     expect(calls).toEqual([["planSync", false], ["applySync"]]);
     expect(summary(wrapper)).toBe("2 updated · 1 already up to date");
   });
 
-  it("calls a copy it would update behind its source, not already installed", async () => {
+  it("calls a copy it would update behind its source, not already installed, and one a forced re-fetch listed unchanged", async () => {
     const { wrapper } = await mountSync([
       {
-        items: [item("notes"), item("tidy", { state: "drifted" }), item("lint", { requiredBy: ["notes"], state: "absent" })],
+        items: [item("notes"), item("tidy", { state: "drifted" }), item("lint", { requiredBy: ["notes"], state: "absent" }), item("same", { preview: files() })],
         upToDate: [],
         unmanaged: [],
         loadouts: [{ name: "review", items: [item("grill")], upToDate: [] }],
@@ -90,6 +90,7 @@ describe("UI-38: sync", () => {
       "update available / status-chip--attention",
       "edited locally / status-chip--attention",
       "new / status-chip--absent",
+      "no changes / status-chip--installed",
       "update available / status-chip--attention",
     ]);
   });
@@ -97,15 +98,37 @@ describe("UI-38: sync", () => {
   it("says everything is up to date when there is nothing to do, and Force re-fetch plans again forced", async () => {
     const { wrapper, calls } = await mountSync([{ items: [], upToDate: [{ ...ref("tidy"), status: "unmoved" }], unmanaged: [] }]);
     expect(summary(wrapper)).toContain("Everything is up to date");
-    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain("Sync 0");
+    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain("Sync");
     await press(wrapper, "Force re-fetch");
     expect(calls).toEqual([["planSync", false], ["discardPlan"], ["planSync", true]]);
+  });
+
+  it("counts what a forced re-fetch found matching its source as up to date, dimmed, and leaves it out of Synced", async () => {
+    const { wrapper } = await mountSync([{ items: [item("tidy"), item("same", { preview: files() })], upToDate: [], unmanaged: [] }]);
+    expect(summary(wrapper)).toBe("1 to update · 1 already up to date · nothing has been written");
+    expect(wrapper.findAll(".sync__item").map((li) => [li.find(".sync__name").text(), li.classes("sync__item--quiet")])).toEqual([
+      ["tidy", false],
+      ["same", true],
+    ]);
+
+    await press(wrapper, "Sync");
+
+    expect(summary(wrapper)).toBe("1 updated · 1 already up to date");
+    expect(wrapper.findAll(".sync__item--changed .sync__name").map((n) => n.text())).toEqual(["tidy"]);
+    expect(wrapper.find(".sync__unchanged-summary").text()).toBe("1 entries unchanged");
+  });
+
+  it("says everything is up to date when a forced re-fetch found nothing changed, still listing what it checked", async () => {
+    const { wrapper } = await mountSync([{ items: [item("same", { preview: files() })], upToDate: [], unmanaged: [] }]);
+    expect(summary(wrapper)).toBe("Everything is up to date · 1 already up to date · nothing has been written");
+    expect(wrapper.find(".sync__item--quiet .sync__name").text()).toBe("same");
+    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain("Sync");
   });
 
   it("gates replacing local edits behind an acknowledgement", async () => {
     const { wrapper } = await mountSync([{ items: [item("tidy", { state: "drifted" })], upToDate: [], unmanaged: [] }]);
     expect(wrapper.find(".sync__warning").text()).toBe("tidy has local edits; syncing replaces them with the catalog's copy.");
-    const sync = () => wrapper.findAll("button").find((b) => b.text() === "Sync 1")!;
+    const sync = () => wrapper.findAll("button").find((b) => b.text() === "Sync")!;
     expect(sync().attributes("disabled")).toBeDefined();
     await wrapper.find(".sync__ack input").setValue(true);
     expect(sync().attributes("disabled")).toBeUndefined();
@@ -128,8 +151,8 @@ describe("UI-38: sync", () => {
           loadouts: [],
         }),
     });
-    await press(wrapper, "Sync 2");
-    expect(summary(wrapper)).toBe("1 updated · 0 already up to date · 1 failed · 1 gone from disk");
+    await press(wrapper, "Sync");
+    expect(summary(wrapper)).toBe("1 updated · 1 already up to date · 1 failed · 1 gone from disk");
     expect(wrapper.find(".sync__item--error .sync__detail").text()).toBe("clone failed for acme/skills: Permission denied (publickey).");
     expect(wrapper.find(".sync__note").text()).toContain("The record was kept and nothing was deleted.");
     expect(wrapper.find(".sync__item--gone .sync__path").text()).toBe(gone.dest);
@@ -141,7 +164,7 @@ describe("UI-38: sync", () => {
     const { wrapper, calls } = await mountSync([{ items: [item("tidy")], upToDate: [], unmanaged: [] }], {
       applySync: async () => ({ ok: false, error: { code: "STALE_PLAN", message: "planned destinations changed" }, warnings: [] }),
     });
-    await press(wrapper, "Sync 1");
+    await press(wrapper, "Sync");
     expect(wrapper.find(".status-banner--error pre").text()).toBe("planned destinations changed");
     expect(wrapper.find(".sync__summary").exists()).toBe(false);
 
@@ -162,11 +185,35 @@ describe("UI-38: sync", () => {
     expect(wrapper.find(".sync__loadout .sync__section").text()).toBe("In loadout review · 1");
     expect(wrapper.findAll(".sync__loadout .sync__name").map((n) => n.text())).toEqual(["lint"]);
 
-    await press(wrapper, "Sync 1");
+    await press(wrapper, "Sync");
 
     expect(calls).toEqual([["planSync", false], ["applySync"]]);
     expect(summary(wrapper)).toBe("1 updated · 1 already up to date");
     expect(wrapper.find(".sync__loadout .sync__section").text()).toBe("Loadout review · 1 synced");
+  });
+
+  it("reports a loadout member a forced re-fetch found unchanged as up to date, and a loadout where nothing changed not at all", async () => {
+    const lint = item("lint", { dest: "/l/review/.claude/skills/lint" });
+    const same = item("same", { dest: "/l/review/.claude/skills/same", preview: files() });
+    const docs = item("docs", { dest: "/l/docs/.claude/skills/docs", preview: files() });
+    const { wrapper } = await mountSync([
+      {
+        items: [],
+        upToDate: [],
+        unmanaged: [],
+        loadouts: [
+          { name: "review", items: [lint, same], upToDate: [] },
+          { name: "docs", items: [docs], upToDate: [] },
+        ],
+      },
+    ]);
+    expect(summary(wrapper)).toBe("1 to update · 2 already up to date · nothing has been written");
+
+    await press(wrapper, "Sync");
+
+    expect(summary(wrapper)).toBe("1 updated · 2 already up to date");
+    expect(wrapper.findAll(".sync__loadout .sync__section").map((h) => h.text())).toEqual(["Loadout review · 1 synced"]);
+    expect(wrapper.findAll(".sync__loadout .sync__name").map((n) => n.text())).toEqual(["lint"]);
   });
 
   it("reports a loadout member that failed, with why", async () => {
@@ -184,11 +231,64 @@ describe("UI-38: sync", () => {
         }),
     });
 
-    await press(wrapper, "Sync 1");
+    await press(wrapper, "Sync");
 
     expect(summary(wrapper)).toBe("Nothing changed · 0 already up to date · 1 failed");
     const failed = wrapper.find(".sync__loadout .sync__item--error");
     expect([failed.find(".sync__name").text(), failed.find(".sync__detail").text()]).toEqual(["lint", "clone failed: Permission denied"]);
   });
-});
 
+  describe("an item's changes", () => {
+    // jsdom has <dialog> but not showModal, the call that makes it modal.
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+        this.open = true;
+      });
+    });
+    afterEach(() => Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"));
+
+    it("opens from a row with file changes as a diff per file, warning that a drifted copy's edits are among the removed lines", async () => {
+      const tidy = item("tidy", { state: "drifted", preview: files({ modified: ["SKILL.md"], removed: ["notes.md"], editedLocally: ["SKILL.md"] }) });
+      const asked: string[] = [];
+      const { wrapper } = await mountSync([{ items: [tidy, item("lint", { status: "unreachable", preview: { kind: "destination-only" } }), item("same", { preview: files() })], upToDate: [], unmanaged: [] }], {
+        diffPlanItem: async (_plan, dest) => (
+          asked.push(dest),
+          ok([
+            { file: "SKILL.md", change: "modified" as const, diff: "--- a/SKILL.md\n+++ b/SKILL.md\n@@ -1,2 +1,2 @@\n one\n-mine\n+theirs\n" },
+            { file: "notes.md", change: "removed" as const, skipped: "binary" as const },
+          ])
+        ),
+      });
+      expect(wrapper.findAll(".sync__view")).toHaveLength(1);
+
+      await press(wrapper, "View changes");
+
+      expect(asked).toEqual([tidy.dest]);
+      const dialog = wrapper.find(".modal-dialog");
+      expect(dialog.find(".modal-dialog__title").text()).toBe("Changes to tidy");
+      expect(dialog.find(".plan-diff__lead").text()).toContain("Your local edits are among the − lines and will be lost.");
+      const [skill, notes] = dialog.findAll(".diff-file");
+      expect(skill!.find(".diff-file__name").text().replace(/\s+/g, " ")).toBe("SKILL.md modified edited locally");
+      expect(skill!.findAll(".diff-file__line").map((l) => [l.classes().at(-1), l.text()])).toEqual([
+        ["diff-file__line--hunk", "@@ -1,2 +1,2 @@"],
+        ["diff-file__line--same", "one"],
+        ["diff-file__line--del", "-mine"],
+        ["diff-file__line--add", "+theirs"],
+      ]);
+      expect(notes!.find(".plan-diff__skipped").text()).toBe("Not text, so there is nothing to show line by line.");
+
+      await press(wrapper, "Close");
+      expect(wrapper.find(".modal-dialog").exists()).toBe(false);
+    });
+
+    it("says why when the copies can't be read", async () => {
+      const { wrapper } = await mountSync([{ items: [item("tidy")], upToDate: [], unmanaged: [] }], {
+        diffPlanItem: async () => ({ ok: false as const, error: { code: "STALE_PLAN" as const, message: "tidy changed on disk since the check" }, warnings: [] }),
+      });
+
+      await press(wrapper, "View changes");
+
+      expect(wrapper.find(".modal-dialog .status-banner--error pre").text()).toBe("tidy changed on disk since the check");
+    });
+  });
+});

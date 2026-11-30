@@ -50,6 +50,7 @@ import {
   type SaveLoadoutRequest,
   type SaveLoadoutResult,
 } from "../loadouts/loadouts.ts";
+import { itemDiff, type FileDiff } from "../install/itemDiff.ts";
 import { discardPlan, planInstall, type InstallPlan } from "../install/plan.ts";
 import { applySync, planSync, type SyncPlan, type SyncReport } from "../install/sync.ts";
 import { uninstall, type UninstallItem } from "../install/uninstall.ts";
@@ -133,6 +134,8 @@ export interface Library {
   applySync(plan: IssuedSyncPlan, opts?: { signal?: AbortSignal }): Promise<Result<SyncReport>>;
   /** Removes the staged copies of a plan that won't be applied; apply removes them itself. */
   discardPlan(plan: IssuedInstallPlan | IssuedSyncPlan): Promise<Result<void>>;
+  /** Each file the planned item at `dest` would change, diffed from the copy on disk to the staged one; STALE_PLAN when the disk moved since. */
+  diffPlanItem(plan: IssuedInstallPlan | IssuedSyncPlan, dest: string): Promise<Result<FileDiff[]>>;
 
   /** §3.6's list: every pin by name, and whether it is dangling (RES-11: its catalog doesn't hold the name, so it is inert). */
   pins(): Promise<Result<PinRecord[]>>;
@@ -458,6 +461,17 @@ export function createLibrary(host: Host, opts: LibraryOptions = {}): Library {
     async discardPlan(plan) {
       await discardPlan(host, plan);
       return ok(undefined);
+    },
+
+    async diffPlanItem(plan, dest) {
+      const loadoutItems = "loadouts" in plan ? plan.loadouts.flatMap((l) => l.items) : [];
+      const item = [...plan.items, ...loadoutItems].find((i) => i.dest === dest);
+      if (!item) return err({ code: "NOT_FOUND", message: `nothing in this plan goes to ${dest}` });
+      try {
+        return ok(await itemDiff(host, item));
+      } catch {
+        return err({ code: "STALE_PLAN", message: `${item.name} changed on disk since the check; check again to see what would change` });
+      }
     },
 
     async pins() {

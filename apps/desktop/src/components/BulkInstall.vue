@@ -290,9 +290,6 @@ onUnmounted(() => void discard());
 </template>
 
 <style scoped>
-.bulk {
-  margin-bottom: 1rem;
-}
 .bulk__bar {
   display: flex;
   align-items: center;

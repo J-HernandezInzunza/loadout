@@ -125,6 +125,11 @@ const Preview = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("files"), newInstall: z.boolean(), added: files, removed: files, modified: files, editedLocally: files }),
   z.strictObject({ kind: z.literal("destination-only") }),
 ]);
+const FileChange = z.enum(["modified", "added", "removed"]);
+const FileDiff = z.union([
+  z.strictObject({ file: z.string(), change: FileChange, diff: z.string() }),
+  z.strictObject({ file: z.string(), change: FileChange, skipped: z.enum(["binary", "too large"]) }),
+]);
 const progressItem = z.strictObject({ type: EntryType, name: z.string(), dest: z.string() });
 
 const ApplyReport = z.strictObject({
@@ -328,6 +333,7 @@ export const ops = {
   planSync: { input: z.strictObject({ ...catalogOption, force: z.boolean().exactOptional(), loadout: z.string().exactOptional() }), output: SyncPlan },
   applySync: { input: z.strictObject({ plan: SyncPlan }), output: SyncReport },
   discardPlan: { input: z.strictObject({ plan: z.union([InstallPlan, SyncPlan]) }), output: z.undefined() },
+  diffPlanItem: { input: z.strictObject({ plan: z.union([InstallPlan, SyncPlan]), dest: z.string() }), output: z.array(FileDiff) },
   pins: { input: z.strictObject({}), output: z.array(PinRecord) },
   doctor: { input: z.strictObject({ deep: z.boolean().exactOptional(), noPull: z.boolean().exactOptional() }), output: DoctorReport },
   recloneCatalog: { input: z.strictObject({ id: z.string() }), output: z.undefined() },

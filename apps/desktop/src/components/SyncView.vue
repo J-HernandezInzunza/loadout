@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { discardsEdits, type Library } from "@loadout/core";
+import { discardsEdits, type Library, type PlanItem } from "@loadout/core";
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { describeSyncState, summarizeChanges, syncTone } from "../catalog.ts";
+import { describeSyncState, hasDiff, isUnchanged, summarizeChanges, syncTone } from "../catalog.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
 import BusyIndicator from "./BusyIndicator.vue";
 import PageHeader from "./PageHeader.vue";
+import PlanItemDiff from "./PlanItemDiff.vue";
 import StatusBanner from "./StatusBanner.vue";
 import StatusChip from "./StatusChip.vue";
 import UiCheckbox from "./ui/UiCheckbox.vue";
@@ -25,28 +26,44 @@ const report = ref<Report | null>(null);
 const loading = ref(false);
 const failure = ref<string | null>(null);
 const acknowledged = ref(false);
+/** the item whose changes are open in a dialog */
+const viewing = ref<PlanItem | null>(null);
 
 const toUpdate = computed(() => plan.value?.items ?? []);
 /** each loadout with members to rebuild; its edited copies need no acknowledgement, since only Loadout writes there */
 const loadoutPlans = computed(() => plan.value?.loadouts.filter((l) => l.items.length) ?? []);
 const loadoutItems = computed(() => loadoutPlans.value.flatMap((l) => l.items));
-const total = computed(() => toUpdate.value.length + loadoutItems.value.length);
-const upToDate = computed(() => (plan.value?.upToDate.length ?? 0) + (plan.value?.loadouts.reduce((n, l) => n + l.upToDate.length, 0) ?? 0));
+/** Force re-fetch lists every copy; those whose files match their source count as up to date, not as updates. */
+const unchanged = computed(() => [...toUpdate.value, ...loadoutItems.value].filter(isUnchanged));
+const pending = computed(() => toUpdate.value.length + loadoutItems.value.length - unchanged.value.length);
+const upToDate = computed(
+  () => (plan.value?.upToDate.length ?? 0) + (plan.value?.loadouts.reduce((n, l) => n + l.upToDate.length, 0) ?? 0) + unchanged.value.length,
+);
 const drifted = computed(() => (plan.value ? discardsEdits(plan.value) : []));
 const canApply = computed(() => [...toUpdate.value, ...loadoutItems.value].some((i) => i.status === "ready") && (!drifted.value.length || acknowledged.value));
-const loadoutOutcomes = computed(() => report.value?.loadouts.filter((l) => l.synced.length || l.failed.length) ?? []);
+type Synced = Report["synced"][number];
+const touched = (i: Synced) => summarizeChanges(i.preview) !== "no changes";
+/** each loadout whose members changed or failed; a member re-fetched with no changes is up to date, as at the top */
+const loadoutOutcomes = computed(() =>
+  (report.value?.loadouts ?? []).map((l) => ({ ...l, synced: l.synced.filter(touched) })).filter((l) => l.synced.length || l.failed.length),
+);
+const allSynced = computed(() => [...(report.value?.synced ?? []), ...(report.value?.loadouts.flatMap((l) => l.synced) ?? [])]);
 /** "updated" means files were touched, not merely that the item ran */
-const updated = computed(() => {
-  const synced = [...(report.value?.synced ?? []), ...(report.value?.loadouts.flatMap((l) => l.synced) ?? [])];
-  return synced.filter((i) => summarizeChanges(i.preview) !== "no changes");
+const updated = computed(() => allSynced.value.filter(touched));
+const syncedChanged = computed(() => report.value?.synced.filter(touched) ?? []);
+/** up to date before the run, and what a forced run re-fetched only to find it matched */
+const unchangedEntries = computed(() => [...(report.value?.upToDate ?? []), ...(report.value?.synced.filter((i) => !touched(i)) ?? [])]);
+const reportedUpToDate = computed(() => {
+  const loadoutUpToDate = report.value?.loadouts.reduce((n, l) => n + l.upToDate.length, 0) ?? 0;
+  return (report.value?.upToDate.length ?? 0) + loadoutUpToDate + allSynced.value.length - updated.value.length;
 });
-const reportedUpToDate = computed(() => (report.value?.upToDate.length ?? 0) + (report.value?.loadouts.reduce((n, l) => n + l.upToDate.length, 0) ?? 0));
 const reportedFailed = computed(() => (report.value?.failed.length ?? 0) + (report.value?.loadouts.reduce((n, l) => n + l.failed.length, 0) ?? 0));
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 async function discard() {
   const issued = plan.value;
   plan.value = null;
+  viewing.value = null;
   if (issued) await library.discardPlan(issued);
 }
 
@@ -121,9 +138,9 @@ onUnmounted(() => void discard());
       <template v-else-if="plan">
         <p class="sync__summary fade-in">
           <strong
-            v-if="total"
+            v-if="pending"
             class="sync__count"
-          >{{ total }} to update</strong>
+          >{{ pending }} to update</strong>
           <strong
             v-else
             class="sync__count sync__count--quiet"
@@ -145,8 +162,8 @@ onUnmounted(() => void discard());
           <li
             v-for="item in toUpdate"
             :key="item.dest"
-            class="sync__item sync__item--changed"
-            :class="{ 'sync__item--drifted': item.state === 'drifted' }"
+            class="sync__item"
+            :class="isUnchanged(item) ? 'sync__item--quiet' : { 'sync__item--changed': true, 'sync__item--drifted': item.state === 'drifted' }"
           >
             <div class="sync__head">
               <span class="sync__name">{{ item.name }}</span>
@@ -154,20 +171,28 @@ onUnmounted(() => void discard());
                 v-if="item.requiredBy.length"
                 class="sync__badge"
               >dependency</span>
-              <StatusChip :tone="syncTone(item.state)">
-                {{ describeSyncState(item.state) }}
+              <StatusChip :tone="syncTone(item)">
+                {{ describeSyncState(item) }}
               </StatusChip>
               <span
                 v-if="item.status !== 'ready'"
                 class="sync__detail"
               >can't sync: {{ item.reason }}</span>
+              <button
+                v-if="hasDiff(item)"
+                type="button"
+                class="ghost btn-sm sync__view"
+                @click="viewing = item"
+              >
+                View changes
+              </button>
             </div>
           </li>
         </ul>
         <section
           v-for="l in loadoutPlans"
           :key="l.name"
-          class="sync__loadout"
+          class="sync__loadout stack__heading"
         >
           <h3 class="sync__section">
             In loadout {{ l.name }} · {{ l.items.length }}
@@ -176,23 +201,32 @@ onUnmounted(() => void discard());
             <li
               v-for="item in l.items"
               :key="item.dest"
-              class="sync__item sync__item--changed"
+              class="sync__item"
+              :class="isUnchanged(item) ? 'sync__item--quiet' : 'sync__item--changed'"
             >
               <div class="sync__head">
                 <span class="sync__name">{{ item.name }}</span>
-                <StatusChip :tone="syncTone(item.state)">
-                  {{ describeSyncState(item.state) }}
+                <StatusChip :tone="syncTone(item)">
+                  {{ describeSyncState(item) }}
                 </StatusChip>
                 <span
                   v-if="item.status !== 'ready'"
                   class="sync__detail"
                 >can't sync: {{ item.reason }}</span>
+                <button
+                  v-if="hasDiff(item)"
+                  type="button"
+                  class="ghost btn-sm sync__view"
+                  @click="viewing = item"
+                >
+                  View changes
+                </button>
               </div>
             </li>
           </ul>
         </section>
         <template v-if="plan.unmanaged.length">
-          <h3 class="sync__section">
+          <h3 class="sync__section stack__heading">
             Left alone · {{ plan.unmanaged.length }}
           </h3>
           <p class="sync__note">
@@ -219,12 +253,12 @@ onUnmounted(() => void discard());
           Overwrite {{ drifted.length }} locally edited {{ plural(drifted.length, "copy", "copies") }}, discarding those edits.
         </label>
         <button
-          v-if="total"
+          v-if="pending"
           type="button"
           :disabled="!canApply"
           @click="apply()"
         >
-          Sync {{ total }}
+          Sync
         </button>
       </template>
 
@@ -249,7 +283,7 @@ onUnmounted(() => void discard());
           > · {{ report.missing.length }} gone from disk</span>
         </p>
         <template v-if="report.failed.length">
-          <h3 class="sync__section sync__section--error">
+          <h3 class="sync__section sync__section--error stack__heading">
             Failed
           </h3>
           <ul class="sync__list fade-in">
@@ -264,7 +298,7 @@ onUnmounted(() => void discard());
           </ul>
         </template>
         <template v-if="report.missing.length">
-          <h3 class="sync__section sync__section--gone">
+          <h3 class="sync__section sync__section--gone stack__heading">
             Gone from disk · {{ report.missing.length }}
           </h3>
           <p class="sync__note">
@@ -284,13 +318,13 @@ onUnmounted(() => void discard());
             </li>
           </ul>
         </template>
-        <template v-if="report.synced.length">
-          <h3 class="sync__section sync__section--changed">
-            Synced · {{ report.synced.length }}
+        <template v-if="syncedChanged.length">
+          <h3 class="sync__section sync__section--changed stack__heading">
+            Synced · {{ syncedChanged.length }}
           </h3>
           <ul class="sync__list fade-in">
             <li
-              v-for="item in report.synced"
+              v-for="item in syncedChanged"
               :key="item.dest"
               class="sync__item sync__item--changed"
             >
@@ -330,7 +364,7 @@ onUnmounted(() => void discard());
         <section
           v-for="l in loadoutOutcomes"
           :key="l.name"
-          class="sync__loadout"
+          class="sync__loadout stack__heading"
         >
           <h3 class="sync__section">
             Loadout {{ l.name }} · {{ l.synced.length }} synced
@@ -355,7 +389,7 @@ onUnmounted(() => void discard());
           </ul>
         </section>
         <template v-if="report.dependencies.length">
-          <h3 class="sync__section sync__section--changed">
+          <h3 class="sync__section sync__section--changed stack__heading">
             Also installed · {{ report.dependencies.length }}
           </h3>
           <ul class="sync__list fade-in">
@@ -370,7 +404,7 @@ onUnmounted(() => void discard());
           </ul>
         </template>
         <template v-if="report.unmanaged.length">
-          <h3 class="sync__section">
+          <h3 class="sync__section stack__heading">
             Left alone · {{ report.unmanaged.length }}
           </h3>
           <ul class="sync__list">
@@ -385,15 +419,15 @@ onUnmounted(() => void discard());
           </ul>
         </template>
         <details
-          v-if="report.upToDate.length"
-          class="sync__unchanged fade-in"
+          v-if="unchangedEntries.length"
+          class="sync__unchanged stack__heading fade-in"
         >
           <summary class="sync__unchanged-summary">
-            {{ report.upToDate.length }} entries unchanged
+            {{ unchangedEntries.length }} entries unchanged
           </summary>
           <ul class="sync__list">
             <li
-              v-for="item in report.upToDate"
+              v-for="item in unchangedEntries"
               :key="`${item.type}:${item.name}`"
               class="sync__item sync__item--quiet"
             >
@@ -403,12 +437,18 @@ onUnmounted(() => void discard());
         </details>
       </template>
     </PageHeader>
+    <PlanItemDiff
+      v-if="plan && viewing"
+      :plan="plan"
+      :item="viewing"
+      applying="syncing"
+      @close="viewing = null"
+    />
   </section>
 </template>
 
 <style scoped>
 .sync__summary {
-  margin: 0.75rem 0 0;
   font-size: 0.85rem;
   opacity: 0.7;
 }
@@ -428,7 +468,6 @@ onUnmounted(() => void discard());
   color: var(--status-attention-ink);
 }
 .sync__warning {
-  margin: 0.75rem 0 0;
   padding: 0.65rem 0.85rem;
   border-radius: 8px;
   font-size: 0.82rem;
@@ -437,7 +476,7 @@ onUnmounted(() => void discard());
   background: var(--status-attention-tint);
 }
 .sync__section {
-  margin: 1.5rem 0 0.5rem;
+  margin: 0 0 0.5rem;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -456,7 +495,6 @@ onUnmounted(() => void discard());
   opacity: 0.85;
 }
 .sync__note {
-  margin: 0 0 0.5rem;
   font-size: 0.8rem;
   line-height: 1.45;
   opacity: 0.7;
@@ -511,6 +549,9 @@ onUnmounted(() => void discard());
   font-weight: 600;
   margin-right: 0.5rem;
 }
+.sync__view {
+  margin-left: auto;
+}
 .sync__badge {
   padding: 0.1rem 0.4rem;
   border-radius: 5px;
@@ -548,9 +589,6 @@ onUnmounted(() => void discard());
 .sync__file--removed {
   color: var(--status-danger-ink);
 }
-.sync__unchanged {
-  margin-top: 1.5rem;
-}
 .sync__unchanged-summary {
   cursor: pointer;
   font-size: 0.75rem;
@@ -564,7 +602,6 @@ onUnmounted(() => void discard());
   display: flex;
   gap: 0.4rem;
   align-items: center;
-  margin: 0.75rem 0;
   font-size: 0.85rem;
 }
 </style>

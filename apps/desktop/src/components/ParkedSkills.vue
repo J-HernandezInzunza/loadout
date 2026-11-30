@@ -124,7 +124,6 @@ async function moveBack() {
 
 <style scoped>
 .parked__lead {
-  margin: 0 0 1rem;
   line-height: 1.5;
   opacity: 0.85;
 }
@@ -141,7 +140,6 @@ async function moveBack() {
 .parked__actions {
   display: flex;
   gap: 0.5rem;
-  margin-top: 1rem;
 }
 .parked code {
   font-size: 0.85em;

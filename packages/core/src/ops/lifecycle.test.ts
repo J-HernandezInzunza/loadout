@@ -91,6 +91,21 @@ describe("facade: install lifecycle", () => {
     expect(await library.applyInstall(plan)).toMatchObject({ ok: false, error: { code: "STALE_PLAN" } });
   });
 
+  it("diffPlanItem diffs a sync plan's item by destination; an unknown one is NOT_FOUND, a moved disk STALE_PLAN", async () => {
+    const { repo, library, home } = await setup();
+    await installed(library, "style");
+    await put(destFor(home, "prompt", "style"), "mine\n");
+    repo.commit({ "prompts/style.md": "style 2\n" });
+    const plan = value(await library.planSync(), ops.planSync.output);
+
+    const diffs = value(await library.diffPlanItem(plan, destFor(home, "prompt", "style")), ops.diffPlanItem.output);
+    expect(diffs).toEqual([{ file: "style.md", change: "modified", diff: "--- a/style.md\n+++ b/style.md\n@@ -1 +1 @@\n-mine\n+style 2\n" }]);
+    expect(await library.diffPlanItem(plan, destFor(home, "prompt", "nothing"))).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+
+    await library.discardPlan(plan);
+    expect(await library.diffPlanItem(plan, destFor(home, "prompt", "style"))).toMatchObject({ ok: false, error: { code: "STALE_PLAN" } });
+  });
+
   it("uninstall deletes a managed copy; unmanaged content not named in forcePaths is refused", async () => {
     const { library, home } = await setup();
     await installed(library, "style");

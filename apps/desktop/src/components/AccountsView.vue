@@ -101,12 +101,8 @@ onMounted(() => store.load());
 
 <style scoped>
 .accounts__lead {
-  margin: 0 0 1rem;
   line-height: 1.5;
   opacity: 0.85;
-}
-.accounts__host {
-  margin-bottom: 1rem;
 }
 .accounts__name {
   margin: 0 0 0.5rem;

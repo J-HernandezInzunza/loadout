@@ -78,14 +78,27 @@ button:disabled {
   padding-inline: max(1.25rem, calc((100% - 1040px) / 2));
 }
 
-/* A page's vertical rhythm, owned by the stack: a gap exists only between rows that rendered. */
+/* A page's vertical rhythm, owned by the stack: a gap exists only between rows that rendered, and a row
+   adds no margin of its own. The class is doubled because a component's scoped rule (a class plus its
+   data attribute) loads after this file, so at equal weight a row's margin would add to the gap. */
 .view__body.stack {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
-.view__body.stack > * {
+.view__body.stack.stack > * {
   margin-block: 0;
+}
+/* The title and a section heading open what follows, so they get more room than rows within it. */
+.view__body.stack.stack > .page-title {
+  margin-bottom: 0.5rem;
+}
+.view__body.stack.stack > .stack__heading {
+  margin-top: 0.75rem;
+}
+/* A lone button is a row, not a full-width bar. */
+.view__body.stack > button {
+  align-self: flex-start;
 }
 
 /* Every full-screen view: its own chrome, the one thing that scrolls, and an optional bottom row.

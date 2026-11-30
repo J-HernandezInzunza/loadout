@@ -128,7 +128,7 @@ const handoff = computed(() =>
           Switched off, so nothing loads it. {{ SESSION_TIMING }}
         </p>
 
-        <h3 class="entry-detail__section">
+        <h3 class="entry-detail__section stack__heading">
           Source
         </h3>
         <div class="card">
@@ -145,12 +145,13 @@ const handoff = computed(() =>
 
         <!-- What you have before what you could do: the page is most often opened about an installed entry. -->
         <InstalledCopies
+          class="stack__heading"
           :entry="detail.entry"
           :affected="dependents.filter((d) => d.installed).map((d) => d.name)"
           @changed="afterWrite()"
         />
 
-        <h3 class="entry-detail__section">
+        <h3 class="entry-detail__section stack__heading">
           Install and set up
         </h3>
         <div class="card entry-detail__handoff">
@@ -166,12 +167,13 @@ const handoff = computed(() =>
         </div>
 
         <CopyChooser
+          class="stack__heading"
           :detail="detail"
           @changed="afterWrite()"
         />
 
         <template v-if="declared.length">
-          <h3 class="entry-detail__section">
+          <h3 class="entry-detail__section stack__heading">
             Requires ({{ declared.length }})
           </h3>
           <ul class="entry-detail__requires">
@@ -197,7 +199,7 @@ const handoff = computed(() =>
         </template>
 
         <template v-if="inherited.length">
-          <h3 class="entry-detail__section">
+          <h3 class="entry-detail__section stack__heading">
             Also installed, via those ({{ inherited.length }})
           </h3>
           <ul class="entry-detail__requires">
@@ -222,7 +224,7 @@ const handoff = computed(() =>
         </template>
 
         <template v-if="dependents.length">
-          <h3 class="entry-detail__section">
+          <h3 class="entry-detail__section stack__heading">
             Required by ({{ dependents.length }})
           </h3>
           <ul class="entry-detail__requires">
@@ -252,7 +254,7 @@ const handoff = computed(() =>
         </template>
 
         <template v-if="detail.unresolvedRequires.length">
-          <h3 class="entry-detail__section entry-detail__section--broken">
+          <h3 class="entry-detail__section entry-detail__section--broken stack__heading">
             Unresolved ({{ detail.unresolvedRequires.length }})
           </h3>
           <ul class="entry-detail__requires">
@@ -305,7 +307,6 @@ const handoff = computed(() =>
   opacity: 0.85;
 }
 .entry-detail__timing {
-  margin: 0.6rem 0 0;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
   border-left: 3px solid var(--status-disabled-edge);
@@ -314,7 +315,6 @@ const handoff = computed(() =>
   line-height: 1.5;
 }
 .entry-detail__section {
-  margin: 1.75rem 0 0.5rem;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;

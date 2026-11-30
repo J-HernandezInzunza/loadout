@@ -172,7 +172,7 @@ describe("UI-26: removing the copy", () => {
 });
 
 describe("UI-27: sending edits back", () => {
-  const remotePlan = { kind: "remote", name: "tidy", catalog: "team", dest: DEST, note: "Your copy came from personal, not team.", changed: true, diff: "--- a/SKILL.md\n+++ b/SKILL.md\n-old\n+new" };
+  const remotePlan = { kind: "remote", name: "tidy", catalog: "team", dest: DEST, note: "Your copy came from personal, not team.", changed: true, diff: "diff --git a/skills/tidy/SKILL.md b/skills/tidy/SKILL.md\nindex 1..2 100644\n--- a/skills/tidy/SKILL.md\n+++ b/skills/tidy/SKILL.md\n@@ -1 +1 @@\n-old\n+new\n" };
   const opened: string[] = [];
   beforeEach(() => {
     opened.length = 0;
@@ -195,7 +195,12 @@ describe("UI-27: sending edits back", () => {
     }, [drifted()]);
     await press(wrapper, "Send edits back");
     expect(wrapper.find(".push__provenance").text()).toBe("Your copy came from personal, not team.");
-    expect(wrapper.find(".push__diff").text()).toContain("+new");
+    expect(wrapper.find(".push__diff .diff-file__name").text()).toBe("skills/tidy/SKILL.md");
+    expect(wrapper.findAll(".push__diff .diff-file__line").map((l) => [l.classes().at(-1), l.text()])).toEqual([
+      ["diff-file__line--hunk", "@@ -1 +1 @@"],
+      ["diff-file__line--del", "-old"],
+      ["diff-file__line--add", "+new"],
+    ]);
     expect(wrapper.find(".push__field input").attributes("placeholder")).toBe("library: updated tidy");
 
     await wrapper.find(".push__field input").setValue("Tighten tidy");
