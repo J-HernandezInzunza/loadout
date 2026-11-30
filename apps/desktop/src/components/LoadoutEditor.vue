@@ -197,7 +197,10 @@ async function save() {
       </StatusBanner>
 
       <!-- Only a new loadout has a name to choose: a saved one keeps its name, which the title shows. -->
-      <template v-if="!editing">
+      <div
+        v-if="!editing"
+        class="loadout-editor__name-field"
+      >
         <label
           class="loadout-editor__label"
           for="loadout-name"
@@ -223,9 +226,9 @@ async function save() {
             Lowercase letters, digits and hyphens. It names the loadout's folder, and prefixes a member whose name clashes.
           </template>
         </p>
-      </template>
+      </div>
 
-      <h4 class="loadout-editor__section">
+      <h4 class="loadout-editor__section stack__heading">
         Members · {{ members.length }}
       </h4>
       <div class="loadout-editor__columns">
@@ -380,7 +383,7 @@ async function save() {
   font-size: 0.85rem;
 }
 .loadout-editor__help {
-  margin: 0.35rem 0 0.75rem;
+  margin: 0.35rem 0 0;
   font-size: 0.78rem;
   opacity: 0.7;
 }
@@ -393,9 +396,6 @@ async function save() {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
-}
-.loadout-editor__open-picker {
-  margin-top: 0.75rem;
 }
 .loadout-editor__section {
   margin: 1rem 0 0.5rem;

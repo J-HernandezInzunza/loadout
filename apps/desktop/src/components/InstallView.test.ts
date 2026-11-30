@@ -1,7 +1,7 @@
 import type { Library, PlanItem } from "@loadout/core";
 import { entryRecord, installedRecord, seededState } from "@loadout/core/testing";
 import { flushPromises } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.vue";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
@@ -121,8 +121,8 @@ describe("UI-34: the preview", () => {
     await press(wrapper, "Preview install");
     const heads = wrapper.findAll(".install-preview__item-head").map((h) => h.findAll(":scope > *").map((c) => c.text()));
     expect(heads).toEqual([
-      ["lint", "dependency", "new"],
-      ["tidy", "edited locally"],
+      ["lint", "dependency", "new", "View changes"],
+      ["tidy", "edited locally", "View changes"],
     ]);
     expect(wrapper.find(".status-chip--absent").text()).toBe("new");
     expect(wrapper.find(".status-chip--attention").text()).toBe("edited locally");
@@ -269,5 +269,34 @@ describe("UI-36: installing", () => {
     wrapper.unmount();
     await flushPromises();
     expect(calls.at(-1)).toEqual(["discardPlan"]);
+  });
+});
+
+describe("an item's changes", () => {
+  // jsdom has <dialog> but not showModal, the call that makes it modal.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true;
+    });
+  });
+  afterEach(() => Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal"));
+
+  it("opens from a copy Loadout didn't install, before agreeing to replace it, as what replacing it deletes", async () => {
+    const asked: string[] = [];
+    const tidy = item("tidy", { state: "unmanaged", needsConsent: true, preview: files({ modified: ["SKILL.md"] }) });
+    const { wrapper } = await mountInstall([[tidy, item("lint", { status: "unreachable", preview: { kind: "destination-only" } })]], {
+      diffPlanItem: async (_plan, dest) => (asked.push(dest), ok([{ file: "SKILL.md", change: "modified" as const, diff: "@@ -1 +1 @@\n-hand-made\n+catalog\n" }])),
+    });
+    await press(wrapper, "Preview install");
+    expect(wrapper.findAll(".install-preview__view")).toHaveLength(1);
+
+    await press(wrapper, "View changes");
+
+    expect(asked).toEqual([tidy.dest]);
+    const dialog = wrapper.find(".modal-dialog");
+    expect(dialog.find(".plan-diff__lead").text().replace(/\s+/g, " ")).toBe(
+      "From the copy on disk (−) to what installing writes (+). Loadout didn't install this copy, so the − lines are what replacing it deletes.",
+    );
+    expect(dialog.findAll(".diff-file__line").map((l) => l.text())).toEqual(["@@ -1 +1 @@", "-hand-made", "+catalog"]);
   });
 });

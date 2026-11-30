@@ -101,19 +101,21 @@ onMounted(run);
         :detail="failure"
       />
       <template v-else-if="report">
-        <!-- First, so a report copied into a bug says which build it came from. -->
-        <p
-          v-if="version"
-          class="doctor__version"
-        >
-          Loadout {{ version }}
-        </p>
-        <p class="doctor__summary fade-in">
-          {{ report.entries }} entries · {{ report.errors.length }} errors · {{ report.warnings.length }} warnings
-        </p>
+        <div class="doctor__head">
+          <!-- First, so a report copied into a bug says which build it came from. -->
+          <p
+            v-if="version"
+            class="doctor__version"
+          >
+            Loadout {{ version }}
+          </p>
+          <p class="doctor__summary fade-in">
+            {{ report.entries }} entries · {{ report.errors.length }} errors · {{ report.warnings.length }} warnings
+          </p>
+        </div>
         <p
           v-if="!report.errors.length && !report.warnings.length"
-          class="doctor__clean"
+          class="doctor__clean stack__heading"
         >
           Nothing to report.
         </p>
@@ -126,7 +128,7 @@ onMounted(run);
         >
           <template v-if="group.items.length">
             <h3
-              class="doctor__section"
+              class="doctor__section stack__heading"
               :class="{ 'doctor__section--error': group.error }"
             >
               {{ group.title }}
@@ -178,22 +180,23 @@ onMounted(run);
   font-size: 0.8rem;
   opacity: 0.75;
 }
+.doctor__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
 .doctor__version {
-  margin: 0.75rem 0 0;
+  margin: 0;
   font-size: 0.8rem;
   opacity: 0.6;
 }
-.doctor__version + .doctor__summary {
-  margin-top: 0.25rem;
-}
 .doctor__summary {
-  margin: 0.75rem 0 0;
+  margin: 0;
   font-size: 0.85rem;
   opacity: 0.7;
 }
 .doctor__clean,
 .doctor__section {
-  margin: 1.5rem 0 0.5rem;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;

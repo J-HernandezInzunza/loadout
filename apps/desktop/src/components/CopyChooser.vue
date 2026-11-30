@@ -425,6 +425,13 @@ watch(name, reset);
   line-height: 1.45;
   opacity: 0.85;
 }
+.entry-detail__section {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.5;
+}
 .entry-detail__copies-lead {
   margin: -0.4rem 0 0.7rem;
   font-size: 0.78rem;

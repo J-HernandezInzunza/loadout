@@ -286,7 +286,7 @@ async function unregister() {
       <!-- Below the order it overrides, because it reads as nonsense before it. -->
       <section
         v-if="pins.length"
-        class="catalogs__pins"
+        class="catalogs__pins stack__heading"
       >
         <h3 class="catalogs__pins-title">
           Pinned names ({{ pins.length }})
@@ -529,7 +529,6 @@ async function unregister() {
    something instead of reporting it, and at the lead's size and opacity it read as more of
    the boilerplate above the list — which is where it spent a release being skipped. */
 .catalogs__own {
-  margin-bottom: 1.4rem;
   border-left: 3px solid var(--accent-edge);
 }
 .catalogs__own-title {
@@ -588,9 +587,6 @@ async function unregister() {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-.catalogs__pins {
-  margin-bottom: 1.4rem;
 }
 .catalogs__pins-title {
   margin: 0 0 0.4rem;

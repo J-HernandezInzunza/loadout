@@ -2,9 +2,11 @@
 import type { EntryRecord, Library } from "@loadout/core";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { describePush, type PushOutcome } from "../catalog.ts";
+import { splitGitDiff } from "../gitDiff.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import BusyIndicator from "./BusyIndicator.vue";
+import DiffFile from "./DiffFile.vue";
 import ModalDialog from "./ModalDialog.vue";
 
 type Plan = Parameters<Library["applyPush"]>[0];
@@ -25,6 +27,7 @@ const running = ref(false);
 const message = ref("");
 
 const remote = computed(() => plan.value?.kind === "remote");
+const diffFiles = computed(() => (plan.value?.kind === "remote" ? splitGitDiff(plan.value.diff) : []));
 
 // Mounted because the button was pressed, so the dry run is the first thing to run.
 onMounted(async () => {
@@ -100,10 +103,24 @@ async function confirm() {
           Nothing to send — this copy already matches its source.
         </p>
         <template v-else>
-          <pre
+          <div
             v-if="plan.kind === 'remote'"
             class="push__diff"
-          >{{ plan.diff }}</pre>
+          >
+            <DiffFile
+              v-for="d in diffFiles"
+              :key="d.file"
+              :file="d.file"
+              :diff="d.diff"
+            >
+              <p
+                v-if="!d.hunks"
+                class="push__skipped"
+              >
+                Not text, so there is nothing to show line by line.
+              </p>
+            </DiffFile>
+          </div>
           <p
             v-else
             class="push__dest"
@@ -207,14 +224,15 @@ async function confirm() {
   overflow-wrap: anywhere;
 }
 .push__diff {
-  margin: 0;
-  padding: 0.6rem 0.7rem;
-  border-radius: 6px;
-  max-height: 18rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: 60vh;
   overflow: auto;
-  background: var(--surface-hover);
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.72rem;
-  line-height: 1.5;
+}
+.push__skipped {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
 }
 </style>

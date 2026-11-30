@@ -189,19 +189,27 @@ export function destTone(state: PlanItem["state"]): Row["tone"] {
   }
 }
 
+/** A clean copy a forced re-fetch lists although its files already match the source: already up to date. */
+export function isUnchanged(item: PlanItem): boolean {
+  return item.state === "installed" && item.preview.kind === "files" && !item.preview.newInstall && summarizeChanges(item.preview) === "no changes";
+}
+
 /**
  * A copy sync would update, in words. Sync lists only copies that differ from their source, so one the install
- * preview would call already installed is behind it, as the list says of a stale copy.
+ * preview would call already installed is behind it, as the list says of a stale copy; unless Force re-fetch
+ * listed it anyway and its files match.
  */
-export function describeSyncState(state: PlanItem["state"]): string {
-  if (state === "installed") return "update available";
-  return describeDestState(state);
+export function describeSyncState(item: PlanItem): string {
+  if (isUnchanged(item)) return "no changes";
+  if (item.state === "installed") return "update available";
+  return describeDestState(item.state);
 }
 
 /** The badge tone for the same state. */
-export function syncTone(state: PlanItem["state"]): Row["tone"] {
-  if (state === "installed") return "attention";
-  return destTone(state);
+export function syncTone(item: PlanItem): Row["tone"] {
+  if (isUnchanged(item)) return "installed";
+  if (item.state === "installed") return "attention";
+  return destTone(item.state);
 }
 
 /** One line for what an install changed, as the CLI words it. */
@@ -218,6 +226,12 @@ export function summarizeChanges(preview: PlanItem["preview"]): string {
     .filter(([n]) => n > 0)
     .map(([n, label]) => `${n} ${label}`);
   return parts.length ? parts.join(", ") : "no changes";
+}
+
+/** Whether a planned item has file changes to show: a forced re-fetch also lists copies identical to their source. */
+export function hasDiff(item: PlanItem): boolean {
+  if (item.status !== "ready" || item.preview.kind !== "files") return false;
+  return item.preview.newInstall || summarizeChanges(item.preview) !== "no changes";
 }
 
 /**

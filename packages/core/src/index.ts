@@ -16,6 +16,7 @@ export type { EntryRecord } from "./registry/registry.ts";
 export type { Link, ScanItem } from "./scan/scan.ts";
 export type { Attribution } from "./scan/tools.ts";
 export type { PlanItem } from "./install/plan.ts";
+export type { FileDiff } from "./install/itemDiff.ts";
 export type { AccountHost } from "./accounts/accounts.ts";
 export type { ApiBases } from "./accounts/apiBases.ts";
 export type { CatalogRepo, HostedRepo } from "./git/repos.ts";

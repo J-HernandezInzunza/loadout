@@ -235,12 +235,8 @@ onMounted(() => planImport());
 
 <style scoped>
 .first-run__lead {
-  margin: 0 0 1rem;
   line-height: 1.5;
   opacity: 0.85;
-}
-.first-run__option {
-  margin-bottom: 1rem;
 }
 .first-run__title {
   margin: 0 0 0.5rem;

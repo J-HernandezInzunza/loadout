@@ -432,7 +432,6 @@ onMounted(() => load());
 
 <style scoped>
 .loadouts__lead {
-  margin: 0 0 1rem;
   line-height: 1.5;
   opacity: 0.85;
 }
@@ -449,7 +448,6 @@ onMounted(() => load());
   margin-bottom: 1rem;
 }
 .loadouts__hint {
-  margin: 0 0 1rem;
   font-size: 0.8rem;
   opacity: 0.75;
 }

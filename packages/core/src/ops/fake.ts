@@ -88,6 +88,7 @@ export function createFakeLibrary(seed: Partial<FakeState> = {}, overrides: Part
     planSync: refused,
     applySync: refused,
     discardPlan: refused,
+    diffPlanItem: refused,
     recloneCatalog: refused,
     planAddCatalog: refused,
     applyAddCatalog: refused,

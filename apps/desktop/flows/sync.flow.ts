@@ -21,13 +21,24 @@ describe("sync installed entries", () => {
     await waiting.waitForExist({ timeout: 15_000, timeoutMsg: "release-notes isn't listed to update" });
     expect(readFileSync(copy, "utf8")).not.toContain(newLine);
 
+    await chapter(b, "See what syncing changes", "code-review's local edit is a line it would remove");
+    const view = await b.$('//li[contains(@class, "sync__item")][.//span[normalize-space(.)="code-review"]]//button[normalize-space(.)="View changes"]');
+    await view.waitForClickable({ timeout: 15_000, timeoutMsg: "code-review has no View changes button" });
+    await pointAt(b, view);
+    await view.click();
+    await settle();
+    const removed = await b.$('//span[contains(@class, "diff-file__line--del")][contains(., "End with a one-line verdict")]');
+    await removed.waitForExist({ timeout: 15_000, timeoutMsg: "the diff doesn't show code-review's edit as removed" });
+    await settle();
+    await press(b, "Close");
+
     await chapter(b, "Sync", "The installed copy catches up with its source");
     // A checkbox, which press can't reach: code-review's local edits are what Sync would discard.
     const overwrite = await b.$('//label[contains(., "Overwrite 1 locally edited copy")]//input');
     await pointAt(b, overwrite);
     await overwrite.click();
     await settle();
-    await press(b, "Sync 2");
+    await press(b, "Sync");
     await sees(b, "2 updated");
     expect(readFileSync(copy, "utf8")).toContain(newLine);
   });

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { discardsEdits, type Library } from "@loadout/core";
+import { discardsEdits, type Library, type PlanItem } from "@loadout/core";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
-import { describeDestState, describeInstallAction, destTone, summarizeChanges } from "../catalog.ts";
+import { describeDestState, describeInstallAction, destTone, hasDiff, summarizeChanges } from "../catalog.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import BusyIndicator from "./BusyIndicator.vue";
+import PlanItemDiff from "./PlanItemDiff.vue";
 import StatusBanner from "./StatusBanner.vue";
 import StatusChip from "./StatusChip.vue";
 import UiCheckbox from "./ui/UiCheckbox.vue";
@@ -33,6 +34,8 @@ const acknowledged = ref(false);
 const replacing = ref<string[]>([]);
 /** the destination whose replacement is being asked about */
 const asking = ref<string | null>(null);
+/** the item whose changes are open in a dialog */
+const viewing = ref<PlanItem | null>(null);
 const confirmReplace = useTemplateRef<HTMLButtonElement[]>("confirmReplace");
 
 /** "" installs whatever resolves; another catalog installs that copy, once. */
@@ -60,6 +63,7 @@ const canInstall = computed(
 async function discard() {
   const issued = plan.value;
   plan.value = null;
+  viewing.value = null;
   if (issued) await library.discardPlan(issued);
 }
 
@@ -250,6 +254,14 @@ onUnmounted(() => void discard());
               <StatusChip :tone="destTone(item.state)">
                 {{ describeDestState(item.state) }}
               </StatusChip>
+              <button
+                v-if="hasDiff(item)"
+                type="button"
+                class="ghost btn-sm install-preview__view"
+                @click="viewing = item"
+              >
+                View changes
+              </button>
             </span>
             <code class="install-preview__dest">{{ item.dest }}</code>
             <p
@@ -416,13 +428,17 @@ onUnmounted(() => void discard());
         </ul>
       </template>
     </div>
+    <PlanItemDiff
+      v-if="plan && viewing"
+      :plan="plan"
+      :item="viewing"
+      applying="installing"
+      @close="viewing = null"
+    />
   </section>
 </template>
 
 <style scoped>
-.install-preview {
-  margin-top: 1.75rem;
-}
 .install-preview__heading {
   margin: 0 0 0.5rem;
   font-size: 0.75rem;
@@ -517,6 +533,9 @@ onUnmounted(() => void discard());
   gap: 0.5rem;
   flex-wrap: wrap;
   font-size: 0.85rem;
+}
+.install-preview__view {
+  margin-left: auto;
 }
 .install-preview__role {
   font-size: 0.7rem;

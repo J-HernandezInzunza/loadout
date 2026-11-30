@@ -58,7 +58,7 @@ defineExpose({ body });
 
   <div
     ref="body"
-    class="view__body column"
+    class="view__body column stack"
   >
     <div class="page-title">
       <h2 class="page-title__heading">
@@ -85,7 +85,6 @@ defineExpose({ body });
   align-items: center;
   gap: 0.6rem;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
 }
 .page-title__heading {
   margin: 0;
