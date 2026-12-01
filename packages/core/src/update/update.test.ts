@@ -53,6 +53,58 @@ async function setup() {
   return { sb, h, receipts, ctx, install, lsRemotes };
 }
 
+describe("sources held at a commit", () => {
+  const at = (sha: string, path = "skills/a/SKILL.md") => `https://github.com/o/r/blob/${sha}/${path}`;
+
+  it("FETCH-13: installs the held commit, not the branch's tip, and records that commit", async () => {
+    const { h, sb, install } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const held = remote.commit({ "skills/a/SKILL.md": "held\n" });
+    remote.commit({ "skills/a/SKILL.md": "tip\n" });
+    const receipt = await install(entry("skill", "a", at(held)));
+    expect(receipt.commit).toBe(held);
+    expect(await sb.host.fs.readText(join(receipt.dest, "SKILL.md"))).toBe("held\n");
+  });
+
+  it("UPD-09: a held commit is its own head: up to date while the branch moves, with no ls-remote, never stale", async () => {
+    const { h, ctx, install, lsRemotes } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const held = remote.commit({ "skills/a/SKILL.md": "held\n" });
+    const e = entry("skill", "a", at(held));
+    const receipt = await install(e);
+    remote.commit({ "skills/a/SKILL.md": "tip\n" });
+
+    const before = lsRemotes();
+    expect(await checkUpdate(await ctx(), e, receipt)).toEqual({ status: "up-to-date" });
+    expect(await isStale(await ctx(), e, receipt)).toBe(false);
+    expect(lsRemotes() - before).toBe(0);
+  });
+
+  it("UPD-09: moving the hash in the catalog is the update: the source was repointed, and it refetches", async () => {
+    const { h, sb, ctx, install } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const v1 = remote.commit({ "skills/a/SKILL.md": "v1\n" });
+    const v2 = remote.commit({ "skills/a/SKILL.md": "v2\n" });
+    const receipt = await install(entry("skill", "a", at(v1)));
+    const moved = entry("skill", "a", at(v2));
+
+    expect(await checkUpdate(await ctx(), moved, receipt)).toEqual({ status: "changed", why: "the source was repointed" });
+    const reinstalled = await install(moved);
+    expect(reinstalled.commit).toBe(v2);
+    expect(await sb.host.fs.readText(join(reinstalled.dest, "SKILL.md"))).toBe("v2\n");
+  });
+
+  it("FETCH-13: a short hash isn't a branch, and its failure says to use the full hash; a missing commit fails plainly", async () => {
+    const { h, install } = await setup();
+    const held = h.createRepo("github.com", "o/r").commit({ "skills/a/SKILL.md": "a\n" });
+    const short = held.slice(0, 7);
+    await expect(install(entry("skill", "a", at(short)))).rejects.toThrow(
+      `If '${short}' is a commit, use its full 40-character hash: a short one can't be fetched`,
+    );
+    await expect(install(entry("skill", "a", at("0".repeat(40))))).rejects.toThrow(/^clone failed for o\/r: /);
+  });
+});
+
 describe("update detection: remote sources", () => {
   it("UPD-04: up to date when the head is the receipt's commit and the copy is untouched", async () => {
     const { h, ctx, install } = await setup();

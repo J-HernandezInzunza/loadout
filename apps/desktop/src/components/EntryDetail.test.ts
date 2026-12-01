@@ -30,7 +30,7 @@ function detail(extra: Partial<Detail> = {}): Detail {
     unresolvedRequires: [],
     dependents: [],
     installs: [entry.receipt!],
-    source: { raw: entry.source, kind: "github", org: "acme", repo: "skills", branch: "main", filePath: "skills/tidy/SKILL.md", parentPath: "skills/tidy", filename: "SKILL.md", cloneUrls: [] },
+    source: { raw: entry.source, kind: "github", org: "acme", repo: "skills", ref: { kind: "branch", name: "main" }, filePath: "skills/tidy/SKILL.md", parentPath: "skills/tidy", filename: "SKILL.md", cloneUrls: [] },
     ...extra,
   };
 }
@@ -104,6 +104,13 @@ describe("UI-24: the source card", () => {
   it("names a remote source's host, repo and branch, then the file", async () => {
     const { wrapper } = await mountDetail();
     expect(texts(wrapper, ".card p").slice(0, 2)).toEqual(["github · acme/skills (main)", "skills/tidy/SKILL.md"]);
+  });
+
+  it("names a source held at a commit by its short hash, never as a branch", async () => {
+    const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
+    const source = { raw: `https://github.com/acme/skills/blob/${sha}/skills/tidy/SKILL.md`, kind: "github" as const, org: "acme", repo: "skills", ref: { kind: "commit" as const, sha }, filePath: "skills/tidy/SKILL.md", parentPath: "skills/tidy", filename: "SKILL.md", cloneUrls: [] };
+    const { wrapper } = await mountDetail(detail({ source }));
+    expect(texts(wrapper, ".card p")[0]).toBe("github · acme/skills (commit fe3b143)");
   });
 
   it("shows a local source as its path, and an unparseable one verbatim", async () => {

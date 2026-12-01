@@ -5,8 +5,8 @@
 // remote URL, .git/config or the audit log.
 import type { AccountHost } from "../accounts/accounts.ts";
 import type { Host, ProcResult } from "../host.ts";
-import { err, ok, type Result } from "../model/model.ts";
-import { cloneUrls, type RemoteSource } from "../source/source.ts";
+import { err, ok, type GitRef, type Result } from "../model/model.ts";
+import { cloneUrls, looksLikeHash, type RemoteSource } from "../source/source.ts";
 
 export interface GitClientOptions {
   /** the connected account's token; anything but ok means "no token", so git falls back to ssh/https as usual */
@@ -20,7 +20,7 @@ export interface CallOpts {
 }
 
 export interface CloneOpts extends CallOpts {
-  branch: string;
+  ref: GitRef;
   /** `--filter=blob:none --no-checkout`: trees only, for probing oids (UPD-02) */
   blobless?: boolean;
 }
@@ -28,12 +28,15 @@ export interface CloneOpts extends CallOpts {
 export interface GitClient {
   /** FETCH-02: ssh then https; https first when the host has a connected account. */
   urlsFor(src: Pick<RemoteSource, "kind" | "org" | "repo">): Promise<string[]>;
-  /** Shallow single-branch clone into `dest`, trying each url into a fresh `dest` (A30). */
+  /**
+   * Shallow clone of `ref` into `dest`, trying each url into a fresh `dest` (A30): a branch is cloned
+   * single-branch, a commit is fetched by its hash and checked out detached.
+   */
   clone(urls: string[], dest: string, opts: CloneOpts): Promise<Result<{ url: string }>>;
   /** UPD-01: the sha of `refs/heads/<branch>` exactly (A5), from the first url that answers; null if none does. */
   lsRemoteHead(urls: string[], branch: string, opts?: CallOpts): Promise<string | null>;
-  /** UPD-02: a blobless no-checkout clone into `dest`; its HEAD commit. Read oids with `revParse`. */
-  probe(urls: string[], branch: string, dest: string, opts?: CallOpts): Promise<Result<string>>;
+  /** UPD-02: a blobless no-checkout clone of `ref` into `dest`; its HEAD commit. Read oids with `revParse`. */
+  probe(urls: string[], ref: GitRef, dest: string, opts?: CallOpts): Promise<Result<string>>;
   /** Local: the object a rev names in `dir`, or null. */
   revParse(dir: string, rev: string): Promise<string | null>;
   pullFfOnly(dir: string, opts?: CallOpts): Promise<Result<void>>;
@@ -103,6 +106,12 @@ export function pushError(stderr: string, repo: string): string {
   return `push failed: ${gitErrorSummary(stderr)}`;
 }
 
+/** For a missing branch whose name reads as an abbreviated hash, likely meant as a commit; "" otherwise. */
+export function shortHashHint(ref: GitRef): string {
+  if (ref.kind !== "branch" || !looksLikeHash(ref.name)) return "";
+  return `. If '${ref.name}' is a commit, use its full 40-character hash: a short one can't be fetched`;
+}
+
 export function createGitClient(host: Host, opts: GitClientOptions = {}): GitClient {
   const timeoutMs = opts.timeoutMs ?? 120_000;
 
@@ -145,17 +154,36 @@ export function createGitClient(host: Host, opts: GitClientOptions = {}): GitCli
     return res.code === 0 ? res.stdout.trim() : null;
   }
 
+  /** `git clone` has no way to take a commit: init, fetch the one commit from origin, point HEAD at it. */
+  async function fetchCommit(url: string, dest: string, sha: string, o: CloneOpts): Promise<ProcResult & { summary: string }> {
+    await host.fs.mkdirp(dest);
+    for (const args of [["init", "--quiet"], ["remote", "add", "origin", url]]) {
+      const res = await local(dest, args);
+      if (res.code !== 0) return { ...res, summary: gitErrorSummary(res.stderr) };
+    }
+    const filter = o.blobless ? ["--filter=blob:none"] : [];
+    const fetched = await network(url, ["-C", dest, "fetch", "--quiet", "--depth", "1", ...filter, "origin", sha], undefined, o);
+    if (fetched.code !== 0) return fetched;
+    const head = await local(dest, o.blobless ? ["update-ref", "--no-deref", "HEAD", "FETCH_HEAD"] : ["checkout", "--quiet", "--detach", "FETCH_HEAD"]);
+    return { ...head, summary: gitErrorSummary(head.stderr) };
+  }
+
   async function clone(urls: string[], dest: string, o: CloneOpts): Promise<Result<{ url: string }>> {
-    const flags = ["--depth", "1", "--single-branch", "--branch", o.branch, ...(o.blobless ? ["--filter=blob:none", "--no-checkout"] : [])];
+    const { ref } = o;
+    const filter = o.blobless ? ["--filter=blob:none", "--no-checkout"] : [];
     let last = "no URL to try";
     for (const url of urls) {
       await removeIfPresent(dest);
-      const res = await network(url, ["clone", "--quiet", ...flags, url, dest], undefined, o);
+      const res =
+        ref.kind === "commit"
+          ? await fetchCommit(url, dest, ref.sha, o)
+          : await network(url, ["clone", "--quiet", "--depth", "1", "--single-branch", "--branch", ref.name, ...filter, url, dest], undefined, o);
       if (res.code === 0) return ok({ url });
       last = res.summary;
     }
     await removeIfPresent(dest);
-    return err({ code: "GIT_FAILED", message: `clone failed for ${repoName(urls)}: ${last}` });
+    const hint = /not found in upstream/i.test(last) ? shortHashHint(ref) : "";
+    return err({ code: "GIT_FAILED", message: `clone failed for ${repoName(urls)}: ${last}${hint}` });
   }
 
   return {
@@ -177,8 +205,8 @@ export function createGitClient(host: Host, opts: GitClientOptions = {}): GitCli
       return null;
     },
 
-    async probe(urls, branch, dest, o = {}) {
-      const cloned = await clone(urls, dest, { ...o, branch, blobless: true });
+    async probe(urls, ref, dest, o = {}) {
+      const cloned = await clone(urls, dest, { ...o, ref, blobless: true });
       if (!cloned.ok) return cloned;
       const commit = await revParse(dest, "HEAD");
       return commit === null ? err({ code: "GIT_FAILED", message: `probe of ${repoName(urls)} has no HEAD` }) : ok(commit);

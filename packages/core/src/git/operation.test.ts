@@ -26,11 +26,11 @@ async function setup() {
   return { sb, h, host, git, count, tmp: join(host.paths.appData, "tmp") };
 }
 
-const src = (repo: string, branch = "main") => ({ kind: "github" as const, org: "o", repo, branch });
+const src = (repo: string, branch = "main") => ({ kind: "github" as const, org: "o", repo, ref: { kind: "branch" as const, name: branch } });
 
 describe("operation caches", () => {
   it("keys a repo+branch as <kind>:<org>/<repo>@<branch>", () => {
-    expect(repoKey({ kind: "bitbucket", org: "ws", repo: "lib", branch: "dev" })).toBe("bitbucket:ws/lib@dev");
+    expect(repoKey({ kind: "bitbucket", org: "ws", repo: "lib", ref: { kind: "branch", name: "dev" } })).toBe("bitbucket:ws/lib@dev");
   });
 
   it("FETCH-04: two entries from one repo+branch clone once, another branch clones again", async () => {
@@ -91,6 +91,25 @@ describe("operation caches", () => {
     expect(await op.heads.head(src("missing"))).toBeNull();
     expect(await op.heads.head(src("missing"))).toBeNull();
     expect(count("ls-remote")).toBe(4);
+  });
+
+  it("UPD-09: a commit is its own head with no git call; reachable asks ls-remote for a branch and probes a commit", async () => {
+    const { h, host, git, count } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const held = remote.commit({ "a.md": "a\n" });
+    remote.commit({ "a.md": "b\n" });
+    const commit = (sha: string) => ({ kind: "github" as const, org: "o", repo: "r", ref: { kind: "commit" as const, sha } });
+    const op = await createOperation(host, git);
+
+    expect(await op.heads.head(commit(held))).toBe(held);
+    expect(count("ls-remote") + count("fetch")).toBe(0);
+    expect(await op.reachable(commit(held))).toBe(true);
+    expect(await op.reachable(commit("0".repeat(40)))).toBe(false);
+    expect(count("ls-remote")).toBe(0);
+    expect(await op.reachable(src("r"))).toBe(true);
+    expect(await op.reachable(src("r", "dev"))).toBe(false);
+    expect(count("clone")).toBe(0);
+    await op.dispose();
   });
 
   it("FETCH-09: each operation gets its own tmp/<op id>/, removed when it ends", async () => {

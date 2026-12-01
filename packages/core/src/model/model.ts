@@ -17,6 +17,13 @@ export const Entry = z.object({
 });
 export type Entry = z.infer<typeof Entry>;
 
+/** What a remote source names in its repo: a branch, followed to its head, or a commit, held there. */
+export const GitRef = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("branch"), name: z.string() }),
+  z.object({ kind: z.literal("commit"), sha: z.string() }),
+]);
+export type GitRef = z.infer<typeof GitRef>;
+
 /** A parsed entry source (§1.5). */
 export const Source = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("local"), path: z.string() }),
@@ -24,7 +31,7 @@ export const Source = z.discriminatedUnion("kind", [
     kind: z.enum(["github", "bitbucket"]),
     org: z.string(),
     repo: z.string(),
-    branch: z.string(),
+    ref: GitRef,
     filePath: z.string(),
     parentPath: z.string(),
     filename: z.string(),

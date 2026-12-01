@@ -1,5 +1,5 @@
-// Has an installed item's source changed? (UPD-03..08). The cheap answer is one `ls-remote` per
-// repo+branch; when the head moved, a blobless probe can still prove the item's own folder or file
+// Has an installed item's source changed? (UPD-03..09). The cheap answer is one `ls-remote` per
+// repo+branch, and none for a source held at a commit, which is its own head (UPD-09); when the head moved, a blobless probe can still prove the item's own folder or file
 // is unchanged ("unmoved"). Anything that can't be proven counts as changed, so the fallback is always
 // to fetch again rather than to skip an update silently.
 import type { Host } from "../host.ts";

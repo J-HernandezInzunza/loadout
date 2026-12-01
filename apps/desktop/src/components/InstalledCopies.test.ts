@@ -20,7 +20,7 @@ function detail(entry = installedRecord("installed", { name: "tidy", catalog: "t
     unresolvedRequires: [],
     dependents,
     installs: entry.receipt ? [entry.receipt] : [],
-    source: { raw: entry.source, kind: "github", org: "acme", repo: "skills", branch: "main", filePath: "skills/tidy/SKILL.md", parentPath: "skills/tidy", filename: "SKILL.md", cloneUrls: [] },
+    source: { raw: entry.source, kind: "github", org: "acme", repo: "skills", ref: { kind: "branch", name: "main" }, filePath: "skills/tidy/SKILL.md", parentPath: "skills/tidy", filename: "SKILL.md", cloneUrls: [] },
   };
 }
 

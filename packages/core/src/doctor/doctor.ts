@@ -9,14 +9,14 @@ import type { ClaudeSettings } from "../claudeSettings/settings.ts";
 import { managedSettingsFile, managedSkillOverrides } from "../claudeSettings/toggle.ts";
 import type { ConfigStore } from "../config/config.ts";
 import { findCycles } from "../deps/deps.ts";
-import type { GitClient } from "../git/git.ts";
+import { shortHashHint, type GitClient } from "../git/git.ts";
 import { createOperation } from "../git/operation.ts";
 import type { Host } from "../host.ts";
 import { LibraryError, ok, type CatalogRef, type Entry, type Result } from "../model/model.ts";
 import type { ReceiptStore } from "../receipts/receipts.ts";
 import { loadRegistry } from "../registry/registry.ts";
 import { installDirs, scanInstallDirs } from "../scan/scan.ts";
-import { parseSource, remoteWeb } from "../source/source.ts";
+import { parseSource, refName, remoteWeb } from "../source/source.ts";
 
 export interface DoctorCtx {
   host: Host;
@@ -192,8 +192,8 @@ export async function doctor(ctx: DoctorCtx, opts: { deep?: boolean; noPull?: bo
             if (c.ref.kind === "remote") {
               add("20", "warning", id, e.name, `local source ${e.source} won't resolve for teammates pulling this catalog — a remote catalog's sources should be URLs`);
             }
-          } else if (op && (await op.heads.head(src)) === null) {
-            add("26", "error", id, e.name, `repo or branch unreachable: ${src.org}/${src.repo}@${src.branch}`);
+          } else if (op && !(await op.reachable(src))) {
+            add("26", "error", id, e.name, `repo or ${src.ref.kind} unreachable: ${src.org}/${src.repo}@${refName(src.ref)}${shortHashHint(src.ref)}`);
           }
         } catch (ex) {
           if (!(ex instanceof LibraryError)) throw ex;

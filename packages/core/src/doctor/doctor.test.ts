@@ -241,17 +241,21 @@ describe("doctor: catalog content", () => {
     has(await checks(), "20", "warning", "local source ~/p.md won't resolve for teammates pulling this catalog — a remote catalog's sources should be URLs");
   });
 
-  it("26: --deep checks every remote source's repo and branch", async () => {
+  it("26: --deep checks every remote source's repo and branch or commit", async () => {
     const { h, register, checks } = await setup();
-    h.createRepo("github.com", "o/r").commit({ "skills/a/SKILL.md": "a\n" });
-    await register({
-      team: yaml({
-        skills: [item("a", "https://github.com/o/r/blob/main/skills/a/SKILL.md"), item("b", "https://github.com/o/r/blob/dev/skills/b/SKILL.md")],
-      }),
-    });
+    const repo = h.createRepo("github.com", "o/r");
+    const held = repo.commit({ "skills/a/SKILL.md": "a\n" });
+    repo.commit({ "skills/a/SKILL.md": "a2\n" });
+    const missing = "0".repeat(40);
+    const at = (ref: string, n: string) => item(n, `https://github.com/o/r/blob/${ref}/skills/a/SKILL.md`);
+    await register({ team: yaml({ skills: [at("main", "a"), at("dev", "b"), at(held, "c"), at(missing, "d"), at(held.slice(0, 7), "e")] }) });
     expect((await checks()).filter(([c]) => c === "26")).toEqual([]);
     const deep = await checks({ noPull: true, deep: true });
-    expect(deep.filter(([c]) => c === "26")).toEqual([["26", "error", "repo or branch unreachable: o/r@dev"]]);
+    expect(deep.filter(([c]) => c === "26")).toEqual([
+      ["26", "error", "repo or branch unreachable: o/r@dev"],
+      ["26", "error", `repo or commit unreachable: o/r@${missing}`],
+      ["26", "error", `repo or branch unreachable: o/r@${held.slice(0, 7)}. If '${held.slice(0, 7)}' is a commit, use its full 40-character hash: a short one can't be fetched`],
+    ]);
   });
 
   it("27: a name in two catalogs; 28: pins nothing can honour, in three wordings", async () => {

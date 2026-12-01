@@ -88,7 +88,8 @@ export const goldenSchemas = {
     parseSource: z.array(
       z.union([
         z.strictObject({ input: z.string(), parsed: LocalSource.strict() }),
-        z.strictObject({ input: z.string(), parsed: RemoteSource.extend({ cloneUrls: z.array(z.string()) }).strict() }),
+        // Python has no ref kind: its parse names the URL's ref segment `branch`.
+        z.strictObject({ input: z.string(), parsed: RemoteSource.omit({ ref: true }).extend({ branch: z.string(), cloneUrls: z.array(z.string()) }).strict() }),
         z.strictObject({ input: z.string(), error: z.string() }),
       ]),
     ),

@@ -52,7 +52,7 @@ export function sameRepo(a: string, b: string): boolean {
 async function refreshOne(host: Host, git: GitClient, ref: RemoteRef, opts: CallOpts): Promise<{ outcome: CatalogRefresh["outcome"]; warning?: Warning }> {
   const clone = cloneDir(host, ref.id);
   if (!(await host.fs.exists(clone))) {
-    const cloned = await git.clone(await catalogUrls(git, ref), clone, { ...opts, branch: ref.branch });
+    const cloned = await git.clone(await catalogUrls(git, ref), clone, { ...opts, ref: { kind: "branch", name: ref.branch } });
     if (cloned.ok) return { outcome: "cloned" };
     return { outcome: "skipped", warning: { message: `catalog '${ref.id}' skipped: ${cloned.error.message}` } };
   }
