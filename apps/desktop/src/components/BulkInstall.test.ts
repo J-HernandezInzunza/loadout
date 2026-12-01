@@ -13,6 +13,8 @@ function item(name: string, extra: Partial<PlanItem> = {}): PlanItem {
     type: "skill",
     name,
     catalog: "personal",
+    ref: null,
+    installedCommit: null,
     dest: `/Users/dev/.claude/skills/${name}`,
     requiredBy: [],
     state: "absent",

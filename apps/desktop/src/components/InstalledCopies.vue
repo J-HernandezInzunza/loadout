@@ -78,6 +78,8 @@ const copies = computed(() =>
     sendable: props.entry.state === "drifted" || props.entry.receipt === null,
   })),
 );
+/** A held commit names no branch to send edits back to; the core refuses it too. */
+const isHeld = computed(() => props.entry.ref?.kind === "commit");
 </script>
 
 <template>
@@ -170,6 +172,7 @@ const copies = computed(() =>
               v-if="copy.sendable"
               type="button"
               class="ghost btn-sm"
+              :disabled="isHeld"
               @click="show(copy.dest, 'push')"
             >
               Send edits back
@@ -183,6 +186,13 @@ const copies = computed(() =>
             </button>
           </span>
         </div>
+        <p
+          v-if="copy.sendable && isHeld"
+          class="copies__held"
+        >
+          Can't send edits back to a source held at a commit: there's no branch to send them to. Change the
+          source repository, then point the catalog at the new commit.
+        </p>
         <PushControl
           v-if="panel?.dest === copy.dest && panel.mode === 'push'"
           :entry="entry"
@@ -247,6 +257,11 @@ const copies = computed(() =>
 }
 .copies__outcome-detail {
   margin-top: 0.4rem;
+}
+.copies__held {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
 }
 .copies__unmanaged,
 .copies__foreign {

@@ -11,7 +11,7 @@ import { err, ok, type Entry, type Result, type Warning } from "../model/model.t
 import type { ReceiptV2 } from "../receipts/receipts.ts";
 import { loadRegistry } from "../registry/registry.ts";
 import { destFor, destState, readLegacyInstalls, type Origin } from "../scan/scan.ts";
-import { checkUpdate } from "../update/update.ts";
+import { checkUpdate, upToDateItem, type UpToDateItem } from "../update/update.ts";
 import { checkItems, installItem } from "./apply.ts";
 import { buildItem, catalogKeys, discardPlan, planFingerprint, type InstallCtx, type PlanItem, type Preview } from "./plan.ts";
 
@@ -21,7 +21,7 @@ export interface SyncPlan {
   /** what will be fetched and installed, dependencies first; failed and unreachable items included */
   items: PlanItem[];
   /** UPD-08: skipped because the source and the copy are both unchanged ("unmoved": the receipt's commit advanced) */
-  upToDate: (Ref & { status: "up-to-date" | "unmoved" })[];
+  upToDate: UpToDateItem[];
   /** A2: a copy Loadout didn't install sits where an item would go; it is left alone */
   unmanaged: (Ref & { dest: string; origin: Origin })[];
   /** the catalog synced, when the request named one; apply reports missing receipts from it only */
@@ -115,7 +115,7 @@ export async function planSync(ctx: InstallCtx, req: { catalog?: string; force?:
       }
       const check = await checkUpdate({ host, op, receipts: ctx.receipts }, entry, receipt, { force: req.force ?? false });
       if (check.status !== "changed") {
-        plan.upToDate.push({ ...ref, status: check.status });
+        plan.upToDate.push(upToDateItem(entry, receipt, check));
         continue;
       }
       // SYNC-02: a dependency is reported as a dependency write only when it wasn't installed before.

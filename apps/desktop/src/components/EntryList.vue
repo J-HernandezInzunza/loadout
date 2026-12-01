@@ -7,6 +7,7 @@ import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useToastStore } from "../stores/toasts.ts";
 import type { EntryStop } from "../stores/views.ts";
+import { heldAt } from "../version.ts";
 import StatusChip from "./StatusChip.vue";
 
 const props = defineProps<{
@@ -159,6 +160,13 @@ const hueByCatalog = computed(() => new Map(props.catalogs.map((c) => [c.id, cat
               title="Pinned: this catalog's copy installs, whatever the catalog order says"
             >
               pinned
+            </span>
+            <span
+              v-if="heldAt(row.entry.ref)"
+              class="entry-list__held"
+              title="The catalog holds this entry at one commit; Sync keeps it there"
+            >
+              {{ heldAt(row.entry.ref) }}
             </span>
             <span
               v-if="row.entry.overriddenBy"
@@ -366,6 +374,14 @@ const hueByCatalog = computed(() => new Map(props.catalogs.map((c) => [c.id, cat
   border-radius: 999px;
   background: var(--status-ok-tint);
   color: var(--status-ok-ink);
+}
+.entry-list__held {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-control);
+  color: var(--status-absent-ink);
 }
 .entry-list__overrides {
   font-size: 0.7rem;

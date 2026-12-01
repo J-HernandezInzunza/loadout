@@ -67,6 +67,15 @@ describe("UI-25: actions on the copy", () => {
     expect(actions(edited.wrapper)).toEqual(["Reveal in Finder", "Send edits back", "Remove"]);
   });
 
+  it("shows Send edits back disabled, with the reason, for an edited copy held at a commit", async () => {
+    const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
+    const held = installedRecord("drifted", { name: "tidy", catalog: "team", ref: { kind: "commit", sha } });
+    const { wrapper } = await mountPage({}, [detail(held)]);
+    const send = wrapper.findAll(".copies__actions button").find((b) => b.text() === "Send edits back")!;
+    expect(send.attributes("disabled")).toBeDefined();
+    expect(wrapper.find(".copies__held").text()).toContain("Can't send edits back to a source held at a commit");
+  });
+
   it("opens each action in a modal that Escape closes", async () => {
     const { wrapper } = await mountPage({ planPush: () => new Promise(() => {}) }, [drifted()]);
     await press(wrapper, "Remove");

@@ -3,9 +3,9 @@
 import { catalogEntries, parseCatalog, type EntryProblem } from "../catalog/read.ts";
 import type { AppConfigV1 } from "../config/config.ts";
 import type { Host } from "../host.ts";
-import { err, ok, type CatalogRef, type CoreError, type Entry, type Result } from "../model/model.ts";
+import { err, ok, type CatalogRef, type CoreError, type Entry, type GitRef, type Result } from "../model/model.ts";
 import type { ReceiptV2 } from "../receipts/receipts.ts";
-import { expandHome } from "../source/source.ts";
+import { expandHome, refOf } from "../source/source.ts";
 
 export interface CatalogState {
   ref: CatalogRef;
@@ -45,6 +45,8 @@ export type EntryRecord = Entry &
     installed: boolean;
     state: InstallState;
     receipt: ReceiptV2 | null;
+    /** the source's ref; null for a local source */
+    ref: GitRef | null;
     locations: string[];
     disabled: boolean;
     /** Q14 A: a skillOverrides value set elsewhere that Loadout shows but never changes */
@@ -205,7 +207,7 @@ export async function loadRegistry(host: Host, config: AppConfigV1): Promise<Reg
       return copies.map((e, i) => ({ catalog: e.catalog, wins: i === 0, subject: e.catalog === about, ...overrideSplit(e) }));
     },
     records: () =>
-      merged.map((e) => ({ ...e, ...overrideSplit(e), installed: false, state: "not_installed", receipt: null, locations: [], disabled: false, skillOverride: null })),
+      merged.map((e) => ({ ...e, ...overrideSplit(e), installed: false, state: "not_installed", receipt: null, ref: refOf(e.source), locations: [], disabled: false, skillOverride: null })),
     candidates(query, catalog) {
       const searched = scope(catalog);
       return searched.ok ? candidatesIn(searched.value, query) : [];

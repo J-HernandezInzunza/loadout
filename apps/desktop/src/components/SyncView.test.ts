@@ -1,4 +1,4 @@
-import type { Library, PlanItem } from "@loadout/core";
+import type { GitRef, Library, PlanItem } from "@loadout/core";
 import { receipt } from "@loadout/core/testing";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,10 +11,10 @@ const ref = (name: string) => ({ type: "skill" as const, name, catalog: "team" }
 const files = (extra = {}) => ({ kind: "files" as const, newInstall: false, added: [], removed: [], modified: [], editedLocally: [], ...extra });
 
 function item(name: string, extra: Partial<PlanItem> = {}): PlanItem {
-  return { ...ref(name), dest: `/Users/dev/.claude/skills/${name}`, requiredBy: [], state: "installed", needsConsent: false, status: "ready", preview: files({ modified: ["SKILL.md"] }), ...extra } as PlanItem;
+  return { ...ref(name), ref: null, installedCommit: null, dest: `/Users/dev/.claude/skills/${name}`, requiredBy: [], state: "installed", needsConsent: false, status: "ready", preview: files({ modified: ["SKILL.md"] }), ...extra } as PlanItem;
 }
 
-type UpToDate = (ReturnType<typeof ref> & { status: "up-to-date" | "unmoved" })[];
+type UpToDate = (ReturnType<typeof ref> & { status: "up-to-date" | "unmoved"; ref: GitRef | null; commit: string | null })[];
 type Plan = {
   items: PlanItem[];
   upToDate: UpToDate;
@@ -64,7 +64,7 @@ const summary = (w: Wrapper) => w.find(".sync__summary").text().replace(/\s+/g, 
 describe("UI-38: sync", () => {
   it("checks on open and writes nothing until confirmed, listing what it would update and what it leaves alone", async () => {
     const { wrapper, calls } = await mountSync([
-      { items: [item("tidy"), item("lint", { requiredBy: ["tidy"], state: "absent" })], upToDate: [{ ...ref("notes"), status: "up-to-date" }], unmanaged: [{ ...ref("grill"), dest: "/Users/dev/.claude/skills/grill", origin: "foreign" }] },
+      { items: [item("tidy"), item("lint", { requiredBy: ["tidy"], state: "absent" })], upToDate: [{ ...ref("notes"), status: "up-to-date", ref: null, commit: null }], unmanaged: [{ ...ref("grill"), dest: "/Users/dev/.claude/skills/grill", origin: "foreign" }] },
     ]);
     expect(calls).toEqual([["planSync", false]]);
     expect(summary(wrapper)).toBe("2 to update · 1 already up to date · nothing has been written");
@@ -74,6 +74,27 @@ describe("UI-38: sync", () => {
     await press(wrapper, "Sync");
     expect(calls).toEqual([["planSync", false], ["applySync"]]);
     expect(summary(wrapper)).toBe("2 updated · 1 already up to date");
+  });
+
+  it("names each entry's version: a branch's move, a held commit, and what's already up to date", async () => {
+    const held = { kind: "commit" as const, sha: "fe3b143d813e0d9f0b22531e4e4c5f239745d643" };
+    const main = { kind: "branch" as const, name: "main" };
+    const { wrapper } = await mountSync([
+      {
+        items: [item("tidy", { ref: main, installedCommit: "3c4d5e6aaaa", fetched: { commit: "7a8b9c0bbbb" } as NonNullable<PlanItem["fetched"]> }), item("local", { ref: null, installedCommit: null })],
+        upToDate: [
+          { ...ref("design"), status: "up-to-date", ref: held, commit: held.sha },
+          { ...ref("grill"), status: "unmoved", ref: main, commit: "1a2b3c4dddd" },
+        ],
+        unmanaged: [],
+      },
+    ]);
+    expect(wrapper.findAll(".sync__item--changed .sync__version").map((v) => v.text())).toEqual(["follows main · 3c4d5e6 → 7a8b9c0"]);
+    expect(wrapper.findAll(".sync__item--quiet .sync__head").map((h) => h.findAll("span").map((x) => x.text()).join(" "))).toEqual([
+      "design held at commit fe3b143",
+      "grill follows main, at 1a2b3c4",
+    ]);
+    expect(wrapper.text()).toContain("Already up to date · 2");
   });
 
   it("calls a copy it would update behind its source, not already installed, and one a forced re-fetch listed unchanged", async () => {
@@ -96,7 +117,7 @@ describe("UI-38: sync", () => {
   });
 
   it("says everything is up to date when there is nothing to do, and Force re-fetch plans again forced", async () => {
-    const { wrapper, calls } = await mountSync([{ items: [], upToDate: [{ ...ref("tidy"), status: "unmoved" }], unmanaged: [] }]);
+    const { wrapper, calls } = await mountSync([{ items: [], upToDate: [{ ...ref("tidy"), status: "unmoved", ref: null, commit: null }], unmanaged: [] }]);
     expect(summary(wrapper)).toContain("Everything is up to date");
     expect(wrapper.findAll("button").map((b) => b.text())).not.toContain("Sync");
     await press(wrapper, "Force re-fetch");
@@ -179,7 +200,7 @@ describe("UI-38: sync", () => {
 
   it("counts and lists loadout members too, so a run where only they changed has something to sync", async () => {
     const lint = item("lint", { dest: "/l/review/.claude/skills/lint" });
-    const { wrapper, calls } = await mountSync([{ items: [], upToDate: [], unmanaged: [], loadouts: [{ name: "review", items: [lint], upToDate: [{ ...ref("notes"), status: "unmoved" }] }] }]);
+    const { wrapper, calls } = await mountSync([{ items: [], upToDate: [], unmanaged: [], loadouts: [{ name: "review", items: [lint], upToDate: [{ ...ref("notes"), status: "unmoved", ref: null, commit: null }] }] }]);
 
     expect(summary(wrapper)).toBe("1 to update · 1 already up to date · nothing has been written");
     expect(wrapper.find(".sync__loadout .sync__section").text()).toBe("In loadout review · 1");

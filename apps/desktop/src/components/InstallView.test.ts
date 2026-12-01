@@ -18,6 +18,8 @@ function item(name: string, extra: Partial<PlanItem> = {}): PlanItem {
     catalog: "team",
     catalogKey: "team",
     source: `https://github.com/acme/skills/blob/main/skills/${name}/SKILL.md`,
+    ref: null,
+    installedCommit: null,
     dest: `/Users/dev/.claude/skills/${name}`,
     requiredBy: [],
     provenance: { overrides: [], overriddenBy: null, pinned: false },
@@ -128,6 +130,18 @@ describe("UI-34: the preview", () => {
     expect(wrapper.find(".status-chip--attention").text()).toBe("edited locally");
     expect(wrapper.findAll(".install-preview__files li").map((l) => l.text().replace(/\s+/g, " "))).toEqual(["~ SKILL.md · you edited this", "~ notes.md", "+ new.md", "- old.md"]);
     expect(wrapper.find(".install-preview__scope").text()).toBe("nothing has been written");
+  });
+
+  it("names each item's version: held at a commit, or the branch with the commit it installs", async () => {
+    const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
+    const { wrapper } = await mountInstall([
+      [
+        item("design", { requiredBy: ["tidy"], ref: { kind: "commit", sha }, fetched: { commit: sha } as NonNullable<PlanItem["fetched"]> }),
+        item("tidy", { state: "installed", ref: { kind: "branch", name: "main" }, installedCommit: "3c4d5e6aaaa", fetched: { commit: "7a8b9c0bbbb" } as NonNullable<PlanItem["fetched"]> }),
+      ],
+    ]);
+    await press(wrapper, "Preview install");
+    expect(wrapper.findAll(".install-preview__version").map((v) => v.text())).toEqual(["held at commit fe3b143", "follows main · 3c4d5e6 → 7a8b9c0"]);
   });
 
   it("falls back to the destinations when the source can't be fetched", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGolden } from "../../test/golden.ts";
 import { createSandbox } from "../../test/sandbox.ts";
-import { accountHostOf, cloneUrls, parseRepoLink, parseSource, refName, remoteWeb } from "./source.ts";
+import { accountHostOf, cloneUrls, parseRepoLink, parseSource, refName, refOf, remoteWeb } from "./source.ts";
 
 const fixture = loadGolden("source");
 const GOLDEN_HOME = fixture.meta.home;
@@ -45,6 +45,16 @@ describe("parseSource: the ref", () => {
 
   it.each([["main"], [sha.slice(0, 7)], [sha.toUpperCase()], [`${sha}0`]])("FETCH-13: anything else is a branch: %s", (segment) => {
     expect(parseSource(`https://github.com/o/r/blob/${segment}/s/SKILL.md`, "/h")).toMatchObject({ ref: { kind: "branch", name: segment } });
+  });
+});
+
+describe("refOf", () => {
+  it("is a remote source's ref, and null for a local source or one that doesn't parse", () => {
+    const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
+    expect(refOf(`https://github.com/o/r/blob/${sha}/s/SKILL.md`)).toEqual({ kind: "commit", sha });
+    expect(refOf("https://bitbucket.org/o/r/src/dev/s/SKILL.md")).toEqual({ kind: "branch", name: "dev" });
+    expect(refOf("~/skills/s/SKILL.md")).toBeNull();
+    expect(refOf("not a source")).toBeNull();
   });
 });
 

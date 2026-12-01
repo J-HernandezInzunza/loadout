@@ -242,6 +242,7 @@ describe("override provenance", () => {
         installed: false,
         state: "not_installed",
         receipt: null,
+        ref: null,
         locations: [],
       }),
     ]);

@@ -42,6 +42,14 @@ describe("UI-18: an entry card", () => {
     expect(list.emitted("select")).toEqual([[{ name: "tidy", catalog: "personal" }]]);
   });
 
+  it("chips an entry held at a commit, apart from catalog pins and even with one catalog; one following a branch has none", () => {
+    const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
+    const list = mountList([installedRecord("installed", { name: "design", ref: { kind: "commit", sha } }), installedRecord("installed", { name: "grill" })], false);
+    const chips = list.findAll(".entry-list__item").map((card) => card.find(".entry-list__held").exists() && card.find(".entry-list__held").text());
+    expect(chips).toEqual(["held at fe3b143", false]);
+    expect(list.find(".entry-list__pinned").exists()).toBe(false);
+  });
+
   it("leaves origin and pins off when only one catalog is registered", () => {
     const list = mountList([entryRecord({ name: "tidy", pinned: true })], false);
     expect(list.find(".entry-list__origin").exists()).toBe(false);

@@ -3,12 +3,12 @@
 // is unchanged ("unmoved"). Anything that can't be proven counts as changed, so the fallback is always
 // to fetch again rather than to skip an update silently.
 import type { Host } from "../host.ts";
-import type { Entry } from "../model/model.ts";
+import type { Entry, GitRef } from "../model/model.ts";
 import type { Operation } from "../git/operation.ts";
 import { fileManifest } from "../receipts/hash.ts";
 import type { ReceiptStore, ReceiptV2 } from "../receipts/receipts.ts";
 import { destState } from "../scan/scan.ts";
-import { parseSource, type RemoteSource } from "../source/source.ts";
+import { parseSource, refOf, type RemoteSource } from "../source/source.ts";
 
 export interface UpdateCtx {
   host: Host;
@@ -18,6 +18,22 @@ export interface UpdateCtx {
 
 /** UPD-08: up to date = skip; unmoved = head moved, content didn't (skip, receipt advanced); changed = fetch. */
 export type UpdateCheck = { status: "up-to-date" } | { status: "unmoved"; tip: string } | { status: "changed"; why: string };
+
+/** An item a sync skips, with the version its copy stays at. */
+export interface UpToDateItem {
+  type: Entry["type"];
+  name: string;
+  catalog: string;
+  status: "up-to-date" | "unmoved";
+  ref: GitRef | null;
+  /** the commit the copy is at; null for a local source */
+  commit: string | null;
+}
+
+export function upToDateItem(entry: Entry, receipt: ReceiptV2 | null, check: Exclude<UpdateCheck, { status: "changed" }>): UpToDateItem {
+  const commit = check.status === "unmoved" ? check.tip : (receipt?.commit ?? null);
+  return { type: entry.type, name: entry.name, catalog: entry.catalog, status: check.status, ref: refOf(entry.source), commit };
+}
 
 const sourcePath = (src: RemoteSource, entry: Entry) => (entry.type === "skill" ? src.parentPath : src.filePath);
 

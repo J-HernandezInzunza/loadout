@@ -10,7 +10,7 @@ export type {
   HttpResponse,
   ProcResult,
 } from "./host.ts";
-export { CatalogRef, CoreError, Entry, EntryType, ErrorCode, Result, Source, Warning, err, ok } from "./model/model.ts";
+export { CatalogRef, CoreError, Entry, EntryType, ErrorCode, GitRef, Result, Source, Warning, err, ok } from "./model/model.ts";
 export { createLibrary, type IssuedSignIn, type LaunchReport, type Library } from "./ops/library.ts";
 export type { EntryRecord } from "./registry/registry.ts";
 export type { Link, ScanItem } from "./scan/scan.ts";

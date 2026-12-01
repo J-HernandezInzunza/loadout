@@ -12,7 +12,7 @@ import { err, ok, type Entry, type EntryType, type Result, type Warning } from "
 import { createReceiptStore, type ReceiptV2 } from "../receipts/receipts.ts";
 import { loadRegistry, type Registry } from "../registry/registry.ts";
 import { destFor, destState, scanInstallDirs } from "../scan/scan.ts";
-import { checkUpdate, isStale, localSourceMoved, remoteHeadUnknown } from "../update/update.ts";
+import { checkUpdate, isStale, localSourceMoved, remoteHeadUnknown, upToDateItem, type UpToDateItem } from "../update/update.ts";
 
 export type { LoadoutMember };
 
@@ -43,7 +43,7 @@ type Ref = Pick<Entry, "type" | "name" | "catalog">;
 export interface LoadoutSyncPlan {
   name: string;
   items: PlanItem[];
-  upToDate: (Ref & { status: "up-to-date" | "unmoved" })[];
+  upToDate: UpToDateItem[];
   /** receipted copies the loadout no longer places there (a moved prompt's old place, a dropped requirement) */
   leftovers: Placed[];
 }
@@ -398,7 +398,7 @@ export async function planLoadoutSync(
       if (hasCopy) {
         const check = await checkUpdate({ host, op, receipts: into.receipts }, entry, receipt, { force: req.force ?? false });
         if (check.status !== "changed") {
-          plan.upToDate.push({ type: entry.type, name: entry.name, catalog: entry.catalog, status: check.status });
+          plan.upToDate.push(upToDateItem(entry, receipt, check));
           continue;
         }
       }

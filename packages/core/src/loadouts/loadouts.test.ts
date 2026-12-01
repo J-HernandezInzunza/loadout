@@ -364,7 +364,7 @@ describe("keeping loadouts current", () => {
     await save("review", [skill("a"), skill("b")]);
     expect(await states(true)).toEqual({ review: { a: "built", b: "built" } });
 
-    remote.commit({ "skills/a/SKILL.md": "a 2\n" });
+    const tip = remote.commit({ "skills/a/SKILL.md": "a 2\n" });
     expect(await states()).toEqual({ review: { a: "built", b: "built" } });
     expect(await states(true)).toEqual({ review: { a: "stale", b: "built" } });
     expect((await sync({ catalog: "elsewhere" })).plan.loadouts).toEqual([]);
@@ -375,7 +375,7 @@ describe("keeping loadouts current", () => {
       {
         name: "review",
         synced: [{ type: "skill", name: "a", catalog: "team", dest: `${folder("review")}/.claude/skills/a`, preview: expect.objectContaining({ modified: ["SKILL.md"] }) }],
-        upToDate: [{ type: "skill", name: "b", catalog: "team", status: "unmoved" }],
+        upToDate: [{ type: "skill", name: "b", catalog: "team", status: "unmoved", ref: { kind: "branch", name: "main" }, commit: tip }],
         failed: [],
         removed: [],
       },
