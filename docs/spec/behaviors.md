@@ -88,6 +88,7 @@ real catalog uses the layouts EDIT-04..09 trip on (F2).
 | INST-05 | Q5 A | Q5 | `planInstall` fetches for a file-level preview; offline → destination-only preview |
 | SYNC-03, INST-02 | Q8 A | Q8 | Unmanaged content is reported; replacing it is an explicit per-item action that asks first |
 | §7.1 rows A2–A6, A11, A12, A15, A18–A23, A25–A32 | fix | Part 4 | The table's recommendation is the decision |
+| FETCH-13, UPD-09 | commit sources (2026-12-01) | §1.5 | A source URL whose ref segment is a full commit hash holds that commit: fetched by hash, its own head, never stale; moving the hash is the update. Send edits back refuses it. `library.py` reads the hash as a branch and fails to clone |
 
 **D1. Creating a missing section (A13).** When `library:` exists but the target section does not, the
 insert adds `  <section>:` followed by the rendered block. Position: sections keep canonical order
@@ -211,7 +212,9 @@ Parsed by `parse_source` (`library.py:1598-1613`) after `.strip()`:
 
 Post-processing: a trailing `.git` on the repo segment is dropped (`library.py:1610-1611`); the path
 loses everything from the first `?` and then the first `#` (`library.py:1612`). The branch is **one
-path segment** (`[^/]+`), so branch names containing `/` cannot be expressed (§7).
+path segment** (`[^/]+`), so branch names containing `/` cannot be expressed (§7). (rebuild, FETCH-13:
+the segment is the source's *ref*: exactly 40 lowercase hex characters, as a permalink carries it, is
+a commit; anything else, an abbreviated hash included, is a branch.)
 Anything else raises `unrecognized source format: <source>` (`library.py:1607-1608`): relative paths,
 `http://`, GitHub `/tree/` URLs, other hosts.
 
@@ -664,6 +667,13 @@ folder is that directory's **parent** (`ref.parent`), not the directory. Source:
 `dest` for agents/prompts. Because the fallback is `dest`, which the copy just created, `verified` is
 true after every successful copy (§7). `use` exits 1 if any result is unverified. Source: `library.py:2571-2578`, `3301-3305`, `4154`. Tags: cli/mvp/free (rebuild, §0.1: real check, `SKILL.md` or the `.md` file must exist in staging, else `VERIFY_FAILED`, A7)
 
+**FETCH-13** (rebuild) Given a source whose ref is a commit (§1.5), then it is fetched by its hash
+into a fresh repo (`init`, `fetch --depth 1 origin <sha>`, `checkout --detach FETCH_HEAD`; the probe
+adds `--filter=blob:none` and points HEAD at it without a checkout), ssh then https as FETCH-02, and
+the receipt's `commit` is that hash. A branch that isn't found and reads as an abbreviated hash (7–40
+hex) fails with a hint to use the full hash; doctor's check 26 adds the same hint. Send edits back
+refuses a commit source (`INVALID_SOURCE`) before cloning: there is no branch to open a PR against.
+
 ### 2.5 Update detection
 
 **UPD-01** `remote_head(src, cache)`: one `git ls-remote <url> <branch>` per key
@@ -703,6 +713,12 @@ makes no source-network calls. Source: `library.py:3408-3422`, `3452-3456`. Tags
 **UPD-08** Vocabulary. *changed* = the item will be refetched (`up_to_date: false`); *unmoved* =
 content oid unchanged although the branch head moved; *up to date* = `source_unchanged` true;
 *stale* = installed copy behind its source (list only). `sync --force` refetches everything. Source: `library.py:4735-4746`, `4761-4782`, `6907-6908`. Tags: cli/mvp/free
+
+**UPD-09** (rebuild) A source held at a commit (FETCH-13) is its own head: UPD-01 makes no
+`ls-remote` for it, so it reads up to date while its copy is untouched, and never stale. Moving the
+hash changes the source string, so the receipt reads repointed (UPD-03) and the item refetches.
+Doctor's check 26 can't learn reachability from a head it never asks for, so `--deep` probes each
+commit source instead (UPD-02, one blobless fetch per repo+commit).
 
 ### 2.6 Writes: destination and mode
 

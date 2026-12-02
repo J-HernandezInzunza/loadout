@@ -69,7 +69,7 @@ export async function planPrWrite(ctx: PrCtx, catalog: CatalogState, edit: Catal
   const ref = catalog.ref;
   const op = await createOperation(ctx.host, ctx.git);
   const clone = op.path("pr");
-  const cloned = await ctx.git.clone(await catalogUrls(ctx.git, ref), clone, { ...opts, branch: ref.branch });
+  const cloned = await ctx.git.clone(await catalogUrls(ctx.git, ref), clone, { ...opts, ref: { kind: "branch", name: ref.branch } });
   if (!cloned.ok) {
     await op.dispose();
     return err({ code: "GIT_FAILED", message: `failed to clone ${ref.repo} for the write: ${cloned.error.message}` });

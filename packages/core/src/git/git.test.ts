@@ -46,7 +46,7 @@ describe("git client: clone", () => {
 
     const urls = await git.urlsFor({ kind: "github", org: "o", repo: "r" });
     expect(urls).toEqual([remote.ssh, remote.https]);
-    expect(await git.clone(urls, dest(), { branch: "main" })).toEqual({ ok: true, value: { url: remote.https }, warnings: [] });
+    expect(await git.clone(urls, dest(), { ref: { kind: "branch", name: "main" } })).toEqual({ ok: true, value: { url: remote.https }, warnings: [] });
     expect(readFileSync(join(dest(), "a.md"), "utf8")).toBe("2\n");
     expect(h.git(["rev-parse", "--is-shallow-repository"], { cwd: dest() })).toBe("true");
     expect(h.git(["branch", "-r"], { cwd: dest() })).toBe("origin/main");
@@ -56,10 +56,37 @@ describe("git client: clone", () => {
   it("FETCH-02: on total failure removes the destination and keeps the last summary", async () => {
     const { h, sb, git, dest } = await setup();
     h.createRepo("github.com", "o/r");
-    const res = await git.clone(["git@github.com:o/r.git", "https://github.com/o/missing.git"], dest(), { branch: "main" });
+    const res = await git.clone(["git@github.com:o/r.git", "https://github.com/o/missing.git"], dest(), { ref: { kind: "branch", name: "main" } });
     expect(res).toMatchObject({ ok: false, error: { code: "GIT_FAILED" } });
     expect(!res.ok && res.error.message).toMatch(/^clone failed for o\/r: fatal: /);
     expect(await sb.host.fs.exists(dest())).toBe(false);
+  });
+
+  it("FETCH-13: a commit is fetched by its hash, shallow, and checked out detached; ssh then https as for a branch", async () => {
+    const { h, git, calls, dest } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const held = remote.commit({ "a.md": "held\n" });
+    remote.commit({ "a.md": "tip\n" });
+
+    const res = await git.clone([remote.ssh, remote.https], dest(), { ref: { kind: "commit", sha: held } });
+    expect(res).toEqual({ ok: true, value: { url: remote.https }, warnings: [] });
+    expect(readFileSync(join(dest(), "a.md"), "utf8")).toBe("held\n");
+    expect(h.git(["rev-parse", "HEAD"], { cwd: dest() })).toBe(held);
+    expect(h.git(["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dest() })).toBe("HEAD"); // detached
+    expect(h.git(["rev-parse", "--is-shallow-repository"], { cwd: dest() })).toBe("true");
+    expect(calls.filter((c) => c.args.includes("fetch")).map((c) => c.args.at(-1))).toEqual([held, held]);
+  });
+
+  it("FETCH-13: a short hash read as a branch fails with a hint to use the full hash", async () => {
+    const { h, git, dest } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const short = remote.commit({ "a.md": "a\n" }).slice(0, 7);
+    const res = await git.clone([remote.https], dest(), { ref: { kind: "branch", name: short } });
+    expect(!res.ok && res.error.message).toBe(
+      `clone failed for o/r: fatal: Remote branch ${short} not found in upstream origin. If '${short}' is a commit, use its full 40-character hash: a short one can't be fetched`,
+    );
+    const named = await git.clone([remote.https], dest(), { ref: { kind: "branch", name: "dev" } });
+    expect(!named.ok && named.error.message).toBe("clone failed for o/r: fatal: Remote branch dev not found in upstream origin");
   });
 
   it("FETCH-02 (rebuild): a host with a connected account is tried over https first", async () => {
@@ -90,7 +117,7 @@ describe("git client: clone", () => {
     });
     const remote = h.createRepo("github.com", "o/r");
     remote.commit({ "a.md": "a\n" });
-    expect(await git.clone([remote.https, remote.https], dest(), { branch: "main" })).toMatchObject({ ok: true });
+    expect(await git.clone([remote.https, remote.https], dest(), { ref: { kind: "branch", name: "main" } })).toMatchObject({ ok: true });
     expect(h.git(["status", "--porcelain", "--ignored"], { cwd: dest() })).toBe("");
   });
 });
@@ -102,7 +129,7 @@ describe("git client: environment", () => {
     remote.commit({ "a.md": "a\n" });
     const signal = new AbortController().signal;
 
-    await git.clone([remote.https], dest(), { branch: "main", signal });
+    await git.clone([remote.https], dest(), { ref: { kind: "branch", name: "main" }, signal });
     await git.lsRemoteHead([remote.https], "main", { signal });
     await git.pullFfOnly(dest(), { signal });
     await git.divergence(dest(), "main", { signal });
@@ -124,7 +151,7 @@ describe("git client: environment", () => {
     const { h, git, dest } = await setup();
     const remote = h.createRepo("github.com", "o/r");
     remote.commit({ "a.md": "a\n" });
-    await expect(git.clone([remote.https], dest(), { branch: "main", signal: AbortSignal.abort() })).rejects.toMatchObject({
+    await expect(git.clone([remote.https], dest(), { ref: { kind: "branch", name: "main" }, signal: AbortSignal.abort() })).rejects.toMatchObject({
       name: "AbortError",
     });
   });
@@ -168,7 +195,7 @@ describe("git client: remote heads and probes", () => {
     const remote = h.createRepo("bitbucket.org", "ws/lib");
     const tip = remote.commit({ "skills/a/SKILL.md": "a\n", "prompts/p.md": "p\n" });
 
-    const probed = await git.probe([remote.ssh, remote.https], "main", dest());
+    const probed = await git.probe([remote.ssh, remote.https], { kind: "branch", name: "main" }, dest());
     expect(probed).toEqual({ ok: true, value: tip, warnings: [] });
     expect(h.git(["config", "remote.origin.promisor"], { cwd: dest() })).toBe("true");
     const tree = h.git(["rev-parse", `${tip}:skills/a`], { cwd: remote.path });
@@ -177,9 +204,19 @@ describe("git client: remote heads and probes", () => {
     expect(await git.revParse(dest(), `${tip}:skills/gone`)).toBeNull();
   });
 
+  it("UPD-02, FETCH-13: a probe of a commit is blobless too, with HEAD on the commit", async () => {
+    const { h, git, dest } = await setup();
+    const remote = h.createRepo("github.com", "o/r");
+    const held = remote.commit({ "skills/a/SKILL.md": "a\n" });
+    remote.commit({ "skills/a/SKILL.md": "b\n" });
+    expect(await git.probe([remote.https], { kind: "commit", sha: held }, dest())).toEqual({ ok: true, value: held, warnings: [] });
+    expect(h.git(["config", "remote.origin.promisor"], { cwd: dest() })).toBe("true");
+    expect(await git.revParse(dest(), `${held}:skills/a`)).toBe(h.git(["rev-parse", `${held}:skills/a`], { cwd: remote.path }));
+  });
+
   it("UPD-02: a probe that can't clone is a GIT_FAILED result", async () => {
     const { git, dest } = await setup();
-    expect(await git.probe(["https://github.com/o/missing.git"], "main", dest())).toMatchObject({
+    expect(await git.probe(["https://github.com/o/missing.git"], { kind: "branch", name: "main" }, dest())).toMatchObject({
       ok: false,
       error: { code: "GIT_FAILED" },
     });
@@ -191,7 +228,7 @@ describe("git client: persistent clones", () => {
     const { h, git, dest } = await setup();
     const remote = h.createRepo("github.com", "o/r");
     remote.commit({ "a.md": "1\n" });
-    await git.clone([remote.https], dest(), { branch: "main" });
+    await git.clone([remote.https], dest(), { ref: { kind: "branch", name: "main" } });
     expect(await git.divergence(dest(), "main")).toEqual({ behind: 0, ahead: 0 });
     expect(await git.originUrl(dest())).toBe(remote.https);
 
@@ -207,7 +244,7 @@ describe("git client: persistent clones", () => {
     const { h, git, dest } = await setup();
     const remote = h.createRepo("github.com", "o/r");
     const base = remote.commit({ "a.md": "1\n" });
-    await git.clone([remote.https], dest(), { branch: "main" });
+    await git.clone([remote.https], dest(), { ref: { kind: "branch", name: "main" } });
     remote.setBranch("main", remote.commit({ "b.md": "b\n" }, { branch: "rewrite" }));
     h.git(["commit", "--allow-empty", "-q", "-m", "local"], { cwd: dest() });
     expect(base).not.toBe(remote.head());
@@ -221,7 +258,7 @@ describe("git client: persistent clones", () => {
     const { h, git, dest } = await setup();
     const remote = h.createRepo("github.com", "o/r");
     remote.commit({ "a.md": "1\n" });
-    await git.clone([remote.https], dest(), { branch: "main" });
+    await git.clone([remote.https], dest(), { ref: { kind: "branch", name: "main" } });
     h.git(["remote", "set-url", "origin", "https://github.com/o/gone.git"], { cwd: dest() });
     expect(await git.divergence(dest(), "main")).toBe("unknown");
   });
@@ -238,7 +275,7 @@ describe("git client: connected accounts", () => {
 
     const urls = await git.urlsFor({ kind: account, org: "o", repo: "r" });
     expect(urls[0]).toBe(remote.https);
-    expect(await git.clone(urls, dest(), { branch: "main" })).toMatchObject({ ok: true, value: { url: remote.https } });
+    expect(await git.clone(urls, dest(), { ref: { kind: "branch", name: "main" } })).toMatchObject({ ok: true, value: { url: remote.https } });
 
     const call = calls.find((c) => c.args.includes("clone"))!;
     expect(call.opts.env).toMatchObject({ LOADOUT_GIT_USER: user, LOADOUT_GIT_TOKEN: "tok-SECRET-1" });
@@ -261,7 +298,7 @@ describe("git client: connected accounts", () => {
     const { h, git, calls, dest } = await setup(tokens({ github: "tok" }));
     const remote = h.createRepo("bitbucket.org", "ws/r");
     remote.commit({ "a.md": "a\n" });
-    await git.clone([remote.ssh, remote.https], dest(), { branch: "main" });
+    await git.clone([remote.ssh, remote.https], dest(), { ref: { kind: "branch", name: "main" } });
     await git.lsRemoteHead(["git@github.com:o/r.git", "https://gitlab.com/o/r.git"], "main");
     for (const c of calls) {
       expect(c.args).not.toContain("credential.helper=");

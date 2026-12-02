@@ -55,7 +55,8 @@ const hueOf = (id: string) => catalogHue(catalogs.value.find((c) => c.id === id)
 const sourceLine = computed(() => {
   const source = detail.value?.source;
   if (!source || source.kind === "unknown" || source.kind === "local") return source?.raw ?? "";
-  return `${source.kind} · ${source.org}/${source.repo} (${source.branch})`;
+  const ref = source.ref.kind === "branch" ? source.ref.name : `commit ${source.ref.sha.slice(0, 7)}`;
+  return `${source.kind} · ${source.org}/${source.repo} (${ref})`;
 });
 const sourcePath = computed(() => {
   const source = detail.value?.source;

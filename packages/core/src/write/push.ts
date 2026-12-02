@@ -146,15 +146,20 @@ export async function planPush(ctx: PushCtx, req: PushRequest, opts: CallOpts = 
   }
 
   if (entry.type === "skill" && src.parentPath === "") return err({ code: "INVALID_SOURCE", message: rootSkill });
+  if (src.ref.kind === "commit") {
+    const message = `${entry.source} is held at commit ${src.ref.sha.slice(0, 7)}, so there is no branch to send edits back to; change the source repository, then point the catalog at the new commit`;
+    return err({ code: "INVALID_SOURCE", message });
+  }
+  const branch = src.ref.name;
   const path = entry.type === "skill" ? src.parentPath : src.filePath;
   const op = await createOperation(host, git);
-  const staged = await stageInClone(ctx, op, src, dest, path, entry.type, opts);
+  const staged = await stageInClone(ctx, op, src, branch, dest, path, entry.type, opts);
   if (!staged.ok) {
     await op.dispose();
     return staged;
   }
   const { clone, diff } = staged.value;
-  return ok({ ...base, kind: "remote", changed: diff !== "", repo: cloneUrls(src)[1]!, base: src.branch, clone, path, diff, op });
+  return ok({ ...base, kind: "remote", changed: diff !== "", repo: cloneUrls(src)[1]!, base: branch, clone, path, diff, op });
 }
 
 /** A temp clone of the source branch with the copy laid over the source's folder or file, staged. */
@@ -162,6 +167,7 @@ async function stageInClone(
   ctx: PushCtx,
   op: Operation,
   src: RemoteSource,
+  branch: string,
   dest: string,
   path: string,
   type: EntryType,
@@ -169,7 +175,7 @@ async function stageInClone(
 ): Promise<Result<{ clone: string; diff: string }>> {
   const { host, git } = ctx;
   const clone = op.path("push");
-  const cloned = await git.clone(await git.urlsFor(src), clone, { ...opts, branch: src.branch });
+  const cloned = await git.clone(await git.urlsFor(src), clone, { ...opts, ref: { kind: "branch", name: branch } });
   if (!cloned.ok) return cloned;
   const into = `${clone}/${path}`;
   if (type === "skill") {

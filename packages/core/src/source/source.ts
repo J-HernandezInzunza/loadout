@@ -2,7 +2,7 @@
 // path. `~` expands against the host's home, which the caller passes in.
 import type { AccountHost } from "../accounts/accounts.ts";
 import { strip } from "../catalog/python.ts";
-import { LibraryError, type Source } from "../model/model.ts";
+import { LibraryError, type GitRef, type Source } from "../model/model.ts";
 
 export type RemoteSource = Extract<Source, { kind: "github" | "bitbucket" }>;
 
@@ -13,6 +13,17 @@ const FORMS: [RegExp, RemoteSource["kind"]][] = [
   [/^https:\/\/bitbucket\.org\/([^/]+)\/([^/]+)\/src\/([^/]+)\/([^\n]+)$/, "bitbucket"],
   [/^https:\/\/bitbucket\.org\/([^/]+)\/([^/]+)\/raw\/([^/]+)\/([^\n]+)$/, "bitbucket"],
 ];
+
+/** Full or abbreviated (git abbreviates to 7 characters at least): reads as a commit hash, not a branch name. */
+export const looksLikeHash = (ref: string) => /^[0-9a-f]{7,40}$/.test(ref);
+
+/** A URL's ref segment: a full commit hash, as a permalink carries it, holds that commit; anything else is a branch. */
+export function gitRef(segment: string): GitRef {
+  return /^[0-9a-f]{40}$/.test(segment) ? { kind: "commit", sha: segment } : { kind: "branch", name: segment };
+}
+
+/** The ref as git takes it: the branch's name or the commit's hash. */
+export const refName = (ref: GitRef) => (ref.kind === "branch" ? ref.name : ref.sha);
 
 /** posixpath.expanduser for `~` and `~/…`; another user's `~name` is left as written. */
 export function expandHome(path: string, home: string): string {
@@ -26,14 +37,14 @@ export function parseSource(input: string, home: string): Source {
   for (const [form, kind] of FORMS) {
     const m = form.exec(s);
     if (!m) continue;
-    const [, org = "", repo = "", branch = "", rest = ""] = m;
+    const [, org = "", repo = "", segment = "", rest = ""] = m;
     const filePath = rest.split("?")[0]!.split("#")[0]!;
     const slash = filePath.lastIndexOf("/");
     return {
       kind,
       org,
       repo: repo.endsWith(".git") ? repo.slice(0, -4) : repo,
-      branch,
+      ref: gitRef(segment),
       filePath,
       // posixpath.dirname: trailing slashes go, unless the head is all slashes.
       parentPath: filePath.slice(0, slash + 1).replace(/(?<=[^/])\/+$/, ""),
@@ -104,7 +115,7 @@ export function parseRepoLink(input: string): RepoLink | null {
   const marker = link.on === "github" ? ["tree", "blob"] : link.on === "bitbucket" ? ["src"] : [];
   const [kind, ref, ...path] = rest;
   // A commit hash names no branch to follow.
-  const isBranch = (r: string | undefined): r is string => r !== undefined && r !== "" && !/^[0-9a-f]{12,40}$/.test(r);
+  const isBranch = (r: string | undefined): r is string => r !== undefined && r !== "" && !looksLikeHash(r);
   const at = url.searchParams.get("at");
   if (link.on === "bitbucket" && isBranch(at ?? undefined)) link.branch = at!;
   else if (kind !== undefined && marker.includes(kind) && isBranch(ref)) link.branch = ref;

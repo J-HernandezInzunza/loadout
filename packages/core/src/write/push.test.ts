@@ -215,6 +215,21 @@ describe("push to a remote source", () => {
     await put(join(destFor(home, "skill", "sk"), "SKILL.md"));
     expect(await push({ name: "sk" })).toMatchObject({ ok: false, error: { code: "INVALID_SOURCE" } });
   });
+
+  it("FETCH-13: refuses a source held at a commit before cloning anything: there is no branch to send edits back to", async () => {
+    const source = `https://github.com/o/s/blob/${"a".repeat(40)}/sk/SKILL.md`;
+    const { push, home, tmp } = await setup({ mine: block("skills", "sk", source) });
+    await put(join(destFor(home, "skill", "sk"), "SKILL.md"));
+    expect(await push({ name: "sk" })).toEqual({
+      ok: false,
+      error: {
+        code: "INVALID_SOURCE",
+        message: `${source} is held at commit aaaaaaa, so there is no branch to send edits back to; change the source repository, then point the catalog at the new commit`,
+      },
+      warnings: [],
+    });
+    expect(await tmp()).toEqual([]);
+  });
 });
 
 describe("push provenance note", () => {
