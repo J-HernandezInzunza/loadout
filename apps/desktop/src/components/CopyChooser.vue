@@ -7,6 +7,7 @@ import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
+import ChipIcon from "./ChipIcon.vue";
 import StatusBanner from "./StatusBanner.vue";
 
 type PinPlan = Parameters<Library["applyPin"]>[0];
@@ -285,7 +286,7 @@ watch(name, reset);
           <span
             v-if="copy.pinned"
             class="entry-detail__pinned"
-          >pinned — this is what installs</span>
+          ><ChipIcon kind="pin" />pinned — this is what installs</span>
           <span
             v-else-if="copy.wins"
             class="entry-detail__wins"

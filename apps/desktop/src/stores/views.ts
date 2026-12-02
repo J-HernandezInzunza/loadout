@@ -55,5 +55,11 @@ export const useViewStore = defineStore("views", () => {
     if (installFor.value !== null && !names.has(installFor.value)) installFor.value = null;
   }
 
-  return { doctor, sync, accounts, loadouts, addingTo, manage, installFor, trail, current, prune };
+  /** Done after an install: back to the list, past the entry pages that led there. */
+  function finishInstall() {
+    installFor.value = null;
+    trail.value = [];
+  }
+
+  return { doctor, sync, accounts, loadouts, addingTo, manage, installFor, trail, current, prune, finishInstall };
 });

@@ -28,6 +28,13 @@ describe("UI-08: the view stack", () => {
     expect(seen).toEqual(["doctor", "sync", "accounts", "add", "catalogs", "install", "entry", "list"]);
   });
 
+  it("finishes an install on the list, past the entry pages that led to it", () => {
+    views.trail.push({ name: "tidy", catalog: "team" }, { name: "lint", catalog: "team" });
+    views.installFor = "lint";
+    views.finishInstall();
+    expect(views.current).toEqual({ kind: "list" });
+  });
+
   it("keeps a back trail of entry pages, each with its catalog", () => {
     views.trail.push({ name: "tidy", catalog: "team" }, { name: "lint", catalog: "team" });
     expect(views.current).toEqual({ kind: "entry", stop: { name: "lint", catalog: "team" }, back: { name: "tidy", catalog: "team" } });

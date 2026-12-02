@@ -256,6 +256,19 @@ describe("UI-36: installing", () => {
     expect(wrapper.findAll(".install-preview__files li").map((l) => l.text())).toEqual(["~ SKILL.md", "+ a.md", "+ b.md"]);
   });
 
+  it("ends on Done, which goes back to the list past the entry pages that led here, even after a stop", async () => {
+    const { wrapper } = await mountInstall([[item("tidy")]], { applyInstall: async () => ok({ installed: [], stopped: { name: "tidy", reason: "boom" }, aborted: false }) as never });
+    const views = useViewStore();
+    views.trail.push({ name: "lint", catalog: "team" }, { name: "tidy", catalog: "team" });
+    views.installFor = "tidy";
+    await press(wrapper, "Preview install");
+    await go(wrapper).trigger("click");
+    await flushPromises();
+    expect(go(wrapper).text()).toBe("Done");
+    await press(wrapper, "Done");
+    expect(views.current).toEqual({ kind: "list" });
+  });
+
   it("re-plans when the destination changed since the preview", async () => {
     let applies = 0;
     const { wrapper, calls } = await mountInstall([[item("tidy")]], {

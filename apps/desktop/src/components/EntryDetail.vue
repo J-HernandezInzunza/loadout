@@ -11,6 +11,7 @@ import { useToastStore } from "../stores/toasts.ts";
 import { useViewStore, type EntryStop } from "../stores/views.ts";
 import { commitUrl, refPhrase, shortSha } from "../version.ts";
 import BusyIndicator from "./BusyIndicator.vue";
+import ChipIcon from "./ChipIcon.vue";
 import CopyChooser from "./CopyChooser.vue";
 import InstalledCopies from "./InstalledCopies.vue";
 import PageHeader from "./PageHeader.vue";
@@ -79,6 +80,7 @@ const version = computed(() => {
   }
   return {
     phrase: phrase[0]!.toUpperCase() + phrase.slice(1),
+    isHeld: ref.kind === "commit",
     updates,
     installed: installedCommit === null ? null : shortSha(installedCommit),
     url,
@@ -183,7 +185,10 @@ const handoff = computed(() =>
           >
             <dt>Version</dt>
             <dd>
-              <strong>{{ version.phrase }}</strong>
+              <strong><ChipIcon
+                v-if="version.isHeld"
+                kind="lock"
+              />{{ version.phrase }}</strong>
               <button
                 v-if="version.url"
                 type="button"
