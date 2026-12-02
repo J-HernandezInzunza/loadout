@@ -22,6 +22,16 @@ export function gitRef(segment: string): GitRef {
   return /^[0-9a-f]{40}$/.test(segment) ? { kind: "commit", sha: segment } : { kind: "branch", name: segment };
 }
 
+/** A source string's ref; null for a local source, or one that doesn't parse. */
+export function refOf(source: string): GitRef | null {
+  try {
+    const src = parseSource(source, "");
+    return src.kind === "local" ? null : src.ref;
+  } catch {
+    return null;
+  }
+}
+
 /** The ref as git takes it: the branch's name or the commit's hash. */
 export const refName = (ref: GitRef) => (ref.kind === "branch" ? ref.name : ref.sha);
 

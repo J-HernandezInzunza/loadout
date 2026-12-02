@@ -5,6 +5,7 @@ import type { EntryType } from "../model/model.ts";
 import type { ReceiptV2 } from "../receipts/receipts.ts";
 import type { EntryRecord, InstallState } from "../registry/registry.ts";
 import { destFor, type ScanItem } from "../scan/scan.ts";
+import { refOf } from "../source/source.ts";
 import type { FakeState } from "./fake.ts";
 import type { CatalogRow, LoadoutRecord, PinRecord } from "./schemas.ts";
 
@@ -32,11 +33,12 @@ export function entryRecord(overrides: Partial<EntryRecord> = {}): EntryRecord {
   const type = overrides.type ?? "skill";
   const name = overrides.name ?? "a-skill";
   const file = type === "skill" ? `${name}/SKILL.md` : `${name}.md`;
+  const source = overrides.source ?? `https://github.com/acme/skills/blob/main/${type}s/${file}`;
   return {
     type,
     name,
     description: `${name} does a thing`,
-    source: `https://github.com/acme/skills/blob/main/${type}s/${file}`,
+    source,
     requires: [],
     catalog: "personal",
     overrides: [],
@@ -45,6 +47,7 @@ export function entryRecord(overrides: Partial<EntryRecord> = {}): EntryRecord {
     installed: false,
     state: "not_installed",
     receipt: null,
+    ref: refOf(source),
     locations: [],
     disabled: false,
     skillOverride: null,

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { TokenSet } from "../accounts/accounts.ts";
 import { AccountInfo, LoadoutMember } from "../config/config.ts";
-import { CatalogRef, Entry, EntryType, Source } from "../model/model.ts";
+import { CatalogRef, Entry, EntryType, GitRef, Source } from "../model/model.ts";
 import { ReceiptV2 } from "../receipts/receipts.ts";
 
 const catalogOption = { catalog: z.string().exactOptional() };
@@ -16,6 +16,7 @@ const EntryRecord = Entry.extend({
   installed: z.boolean(),
   state: z.enum(["not_installed", "installed", "drifted", "unmanaged", "stale"]),
   receipt: ReceiptV2.nullable(),
+  ref: GitRef.nullable(),
   locations: z.array(z.string()),
   /** turned off through skillOverrides */
   disabled: z.boolean(),

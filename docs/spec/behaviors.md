@@ -1818,6 +1818,8 @@ Tags: app/mvp/free
   name; origin chip (multi-catalog); "pinned" pill; "overridden by {c}" pill; "overrides {a, b}";
   status badge; description; "requires: {raw refs}". Disabled cards are dashed and dimmed, tooltip
   "{status}\nParked at {archivePath}\n{SESSION_TIMING}". Source: `components/EntryList.vue:186-328`.
+  (rebuild, Decision "commit sources": a source held at a commit adds a "held at {short sha}" pill,
+  with or without other catalogs; "pinned" stays for catalog pins.)
 - **UI-19** Install badge (`installStatus`): considers only locations with a scope (project installs
   from elsewhere read "not installed"); mapping installed → "installed · scopes"; untracked →
   "installed by hand"; drifted → "edited locally" (attention); stale → "update available" (attention,
@@ -1848,6 +1850,10 @@ Tags: app/mvp/free
 - **UI-23** Disabled entry: "Switched off, so nothing loads it. {SESSION_TIMING}" + "Parked at {path}". Rebuild: no "Parked at" line, since nothing moves. Source: `components/EntryDetail.vue:366-369`; specs `EntryDetail.spec.ts:353-393`.
 - **UI-24** Source card: raw path for local, else "{kind} · {org}/{repo} ({branch})" + file path. The
   app cannot show "local source missing" because `source.exists` is dropped in Rust. Source: `components/EntryDetail.vue:101-108`, `371-377`.
+  (rebuild, Decision "commit sources": a remote source's card is "Source and version":
+  "{kind} · {org}/{repo}", the file path, then Version ("Follows {branch}" | "Held at commit {short
+  sha}" with "View the commit"), Updates (what Sync does for it), and "This machine: Installed at {short
+  sha}" from the receipt. Send edits back is disabled for a held copy, with the reason under it.)
 - **UI-25** "On this machine ({n})": one row per scope in `entry.scopes`, joined to that scope's
   receipt; "put here by hand — the tool has no record of it" without a receipt; "from {c}, not {subject}"
   when the receipt's catalog differs; per row "Send edits back" and "Remove", one panel open at a
@@ -1928,6 +1934,9 @@ Tags: app/mvp/free
   disk (with "The record was kept and nothing was deleted…"), Updated (file lines), Also written
   (dependency writes with reason), collapsed "{n} entries unchanged". `synced` emitted only on success;
   a failure drops the report. Source: `components/Sync.vue:11-195`; specs `Sync.spec.ts:25-165`.
+  (rebuild, Decision "commit sources": each planned row names its version, "follows {branch} · {from}
+  → {to}" or "held at commit {sha}", and the plan lists "Already up to date · {n}" with each one's
+  version; the install preview names each row's version the same way.)
 - **UI-39** Doctor ("Catalog health", reachable only from Catalogs): runs on open; "Deep checks
   (reaches the network)" checkbox re-runs (not disabled mid-run); "Re-run"; summary "{entries}
   entries · {errors} errors · {warnings} warnings" or "Nothing to report."; Errors and Warnings lists

@@ -6,6 +6,7 @@ import { describeDestState, describeInstallAction, destTone, hasDiff, summarizeC
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
+import { planItemVersion } from "../version.ts";
 import BusyIndicator from "./BusyIndicator.vue";
 import PlanItemDiff from "./PlanItemDiff.vue";
 import StatusBanner from "./StatusBanner.vue";
@@ -254,6 +255,10 @@ onUnmounted(() => void discard());
               <StatusChip :tone="destTone(item.state)">
                 {{ describeDestState(item.state) }}
               </StatusChip>
+              <span
+                v-if="planItemVersion(item)"
+                class="install-preview__version"
+              >{{ planItemVersion(item) }}</span>
               <button
                 v-if="hasDiff(item)"
                 type="button"
@@ -548,6 +553,10 @@ onUnmounted(() => void discard());
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
   background: var(--surface-sunken);
+}
+.install-preview__version {
+  font-size: 0.78rem;
+  opacity: 0.7;
 }
 .install-preview__dest {
   display: block;

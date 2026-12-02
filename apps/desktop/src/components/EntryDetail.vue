@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { EntryDetail } from "@loadout/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { catalogHue, installStatus, SESSION_TIMING } from "../catalog.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
+import { useToastStore } from "../stores/toasts.ts";
 import { useViewStore, type EntryStop } from "../stores/views.ts";
+import { commitUrl, refPhrase, shortSha } from "../version.ts";
 import BusyIndicator from "./BusyIndicator.vue";
 import CopyChooser from "./CopyChooser.vue";
 import InstalledCopies from "./InstalledCopies.vue";
@@ -24,6 +27,7 @@ const library = useLibrary();
 const activity = useActivityStore();
 const views = useViewStore();
 const catalog = useCatalogStore();
+const toasts = useToastStore();
 const { catalogs } = storeToRefs(catalog);
 
 const detail = ref<EntryDetail | null>(null);
@@ -55,9 +59,40 @@ const hueOf = (id: string) => catalogHue(catalogs.value.find((c) => c.id === id)
 const sourceLine = computed(() => {
   const source = detail.value?.source;
   if (!source || source.kind === "unknown" || source.kind === "local") return source?.raw ?? "";
-  const ref = source.ref.kind === "branch" ? source.ref.name : `commit ${source.ref.sha.slice(0, 7)}`;
-  return `${source.kind} · ${source.org}/${source.repo} (${ref})`;
+  return `${source.kind} · ${source.org}/${source.repo}`;
 });
+
+/** Where the source points and what that means for updates; null for a source with no version. */
+const version = computed(() => {
+  const source = detail.value?.source;
+  if (!source || source.kind === "unknown" || source.kind === "local") return null;
+  const { ref } = source;
+  const phrase = refPhrase(ref);
+  const installedCommit = detail.value?.entry.receipt?.commit ?? null;
+  let updates: string;
+  let url: string | null = null;
+  if (ref.kind === "commit") {
+    updates = "None by itself: Sync keeps this commit until the catalog names another.";
+    url = commitUrl(source, ref.sha);
+  } else {
+    updates = `Sync brings the newest commit on ${ref.name}.`;
+  }
+  return {
+    phrase: phrase[0]!.toUpperCase() + phrase.slice(1),
+    updates,
+    installed: installedCommit === null ? null : shortSha(installedCommit),
+    url,
+  };
+});
+
+/** In the real browser rather than the app's WebView. */
+async function follow(url: string) {
+  try {
+    await openUrl(url);
+  } catch (e) {
+    toasts.notify({ kind: "error", message: `Could not open ${url}.`, detail: String(e) });
+  }
+}
 const sourcePath = computed(() => {
   const source = detail.value?.source;
   return source && source.kind !== "unknown" && source.kind !== "local" ? source.filePath : null;
@@ -130,7 +165,7 @@ const handoff = computed(() =>
         </p>
 
         <h3 class="entry-detail__section stack__heading">
-          Source
+          {{ version ? "Source and version" : "Source" }}
         </h3>
         <div class="card">
           <p class="entry-detail__origin">
@@ -142,6 +177,29 @@ const handoff = computed(() =>
           >
             {{ sourcePath }}
           </p>
+          <dl
+            v-if="version"
+            class="entry-detail__version"
+          >
+            <dt>Version</dt>
+            <dd>
+              <strong>{{ version.phrase }}</strong>
+              <button
+                v-if="version.url"
+                type="button"
+                class="ghost btn-sm"
+                @click="follow(version.url)"
+              >
+                View the commit
+              </button>
+            </dd>
+            <dt>Updates</dt>
+            <dd>{{ version.updates }}</dd>
+            <template v-if="version.installed">
+              <dt>This machine</dt>
+              <dd>Installed at <code>{{ version.installed }}</code></dd>
+            </template>
+          </dl>
         </div>
 
         <!-- What you have before what you could do: the page is most often opened about an installed entry. -->
@@ -332,6 +390,24 @@ const handoff = computed(() =>
 }
 .entry-detail__path {
   opacity: 0.55;
+}
+.entry-detail__version {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+}
+.entry-detail__version dt {
+  opacity: 0.6;
+}
+.entry-detail__version dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
 }
 .entry-detail__copies,
 .entry-detail__requires {

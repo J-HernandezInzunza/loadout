@@ -6,6 +6,7 @@ import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
+import { planItemVersion, versionLine } from "../version.ts";
 import BusyIndicator from "./BusyIndicator.vue";
 import PageHeader from "./PageHeader.vue";
 import PlanItemDiff from "./PlanItemDiff.vue";
@@ -175,6 +176,10 @@ onUnmounted(() => void discard());
                 {{ describeSyncState(item) }}
               </StatusChip>
               <span
+                v-if="planItemVersion(item)"
+                class="sync__version"
+              >{{ planItemVersion(item) }}</span>
+              <span
                 v-if="item.status !== 'ready'"
                 class="sync__detail"
               >can't sync: {{ item.reason }}</span>
@@ -210,6 +215,10 @@ onUnmounted(() => void discard());
                   {{ describeSyncState(item) }}
                 </StatusChip>
                 <span
+                  v-if="planItemVersion(item)"
+                  class="sync__version"
+                >{{ planItemVersion(item) }}</span>
+                <span
                   v-if="item.status !== 'ready'"
                   class="sync__detail"
                 >can't sync: {{ item.reason }}</span>
@@ -225,6 +234,26 @@ onUnmounted(() => void discard());
             </li>
           </ul>
         </section>
+        <template v-if="plan.upToDate.length">
+          <h3 class="sync__section stack__heading">
+            Already up to date · {{ plan.upToDate.length }}
+          </h3>
+          <ul class="sync__list">
+            <li
+              v-for="item in plan.upToDate"
+              :key="`${item.type}:${item.name}`"
+              class="sync__item sync__item--quiet"
+            >
+              <div class="sync__head">
+                <span class="sync__name">{{ item.name }}</span>
+                <span
+                  v-if="versionLine(item.ref, item.commit, item.commit)"
+                  class="sync__version"
+                >{{ versionLine(item.ref, item.commit, item.commit) }}</span>
+              </div>
+            </li>
+          </ul>
+        </template>
         <template v-if="plan.unmanaged.length">
           <h3 class="sync__section stack__heading">
             Left alone · {{ plan.unmanaged.length }}
@@ -548,6 +577,10 @@ onUnmounted(() => void discard());
 .sync__name {
   font-weight: 600;
   margin-right: 0.5rem;
+}
+.sync__version {
+  font-size: 0.78rem;
+  opacity: 0.7;
 }
 .sync__view {
   margin-left: auto;

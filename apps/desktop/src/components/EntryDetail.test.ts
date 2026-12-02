@@ -1,5 +1,6 @@
 import type { EntryDetail as Detail, Library } from "@loadout/core";
 import { catalogRow, entryRecord, installedRecord, receipt, seededState } from "@loadout/core/testing";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { SESSION_TIMING } from "../catalog.ts";
@@ -101,16 +102,33 @@ describe("UI-23: a switched-off entry", () => {
 });
 
 describe("UI-24: the source card", () => {
-  it("names a remote source's host, repo and branch, then the file", async () => {
+  it("names a remote source's host, repo and file, and the branch it follows with the commit installed", async () => {
     const { wrapper } = await mountDetail();
-    expect(texts(wrapper, ".card p").slice(0, 2)).toEqual(["github · acme/skills (main)", "skills/tidy/SKILL.md"]);
+    expect(texts(wrapper, ".card p").slice(0, 2)).toEqual(["github · acme/skills", "skills/tidy/SKILL.md"]);
+    expect(wrapper.findAll("h3")[0]!.text()).toBe("Source and version");
+    const commit = detail().entry.receipt!.commit!;
+    expect(labels(wrapper, ".entry-detail__version")).toEqual([
+      `Version Follows main Updates Sync brings the newest commit on main. This machine Installed at ${commit.slice(0, 7)}`,
+    ]);
   });
 
-  it("names a source held at a commit by its short hash, never as a branch", async () => {
+  it("says a source held at a commit stays there, and opens that commit on its host", async () => {
     const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
-    const source = { raw: `https://github.com/acme/skills/blob/${sha}/skills/tidy/SKILL.md`, kind: "github" as const, org: "acme", repo: "skills", ref: { kind: "commit" as const, sha }, filePath: "skills/tidy/SKILL.md", parentPath: "skills/tidy", filename: "SKILL.md", cloneUrls: [] };
+    const base = detail();
+    const source = { ...base.source, ref: { kind: "commit" as const, sha } } as Detail["source"];
+    const opened: string[] = [];
+    mockIPC((cmd, payload) => {
+      if (cmd === "plugin:opener|open_url") opened.push((payload as { url: string }).url);
+    });
     const { wrapper } = await mountDetail(detail({ source }));
-    expect(texts(wrapper, ".card p")[0]).toBe("github · acme/skills (commit fe3b143)");
+    expect(texts(wrapper, ".entry-detail__version dd").slice(0, 2)).toEqual([
+      "Held at commit fe3b143 View the commit",
+      "None by itself: Sync keeps this commit until the catalog names another.",
+    ]);
+    await wrapper.findAll("button").find((b) => b.text() === "View the commit")!.trigger("click");
+    await flushPromises();
+    expect(opened).toEqual([`https://github.com/acme/skills/commit/${sha}`]);
+    clearMocks();
   });
 
   it("shows a local source as its path, and an unparseable one verbatim", async () => {

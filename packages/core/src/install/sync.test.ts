@@ -86,7 +86,7 @@ describe("sync", () => {
         { type: "skill", name: "c", source: gh("skills/c/SKILL.md") },
       ],
     });
-    h.createRepo("github.com", "o/r").commit({ "skills/a/SKILL.md": "a\n", "skills/c/SKILL.md": "c\n" });
+    const tip = h.createRepo("github.com", "o/r").commit({ "skills/a/SKILL.md": "a\n", "skills/c/SKILL.md": "c\n" });
     await install("a");
     // a now requires c, which was never installed.
     await setCatalog("team", [
@@ -95,7 +95,7 @@ describe("sync", () => {
     ]);
 
     const first = (await sync()).report;
-    expect(first.upToDate).toEqual([{ type: "skill", name: "a", catalog: "team", status: "up-to-date" }]);
+    expect(first.upToDate).toEqual([{ type: "skill", name: "a", catalog: "team", status: "up-to-date", ref: { kind: "branch", name: "main" }, commit: tip }]);
     expect(first.synced.map((s) => s.name)).toEqual(["c"]);
     expect(first.dependencies).toEqual([{ type: "skill", name: "c", catalog: "team", requiredBy: ["a"] }]);
 

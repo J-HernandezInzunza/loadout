@@ -18,6 +18,7 @@ const record = (name: string, catalog: string, extra: Partial<EntryRecord> = {})
   installed: false,
   state: "not_installed",
   receipt: null,
+  ref: null,
   locations: [],
   disabled: false,
   skillOverride: null,

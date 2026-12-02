@@ -8,7 +8,8 @@ import { fetchEntry, type Fetched } from "../fetch/fetch.ts";
 import type { CallOpts, GitClient } from "../git/git.ts";
 import { createOperation, type Operation } from "../git/operation.ts";
 import type { Host } from "../host.ts";
-import { ok, type Entry, type Result, type Warning } from "../model/model.ts";
+import { ok, type Entry, type GitRef, type Result, type Warning } from "../model/model.ts";
+import { refOf } from "../source/source.ts";
 import { fileManifest } from "../receipts/hash.ts";
 import type { ReceiptStore } from "../receipts/receipts.ts";
 import { loadRegistry, type CatalogState, type Provenance, type Registry, type ResolveErr } from "../registry/registry.ts";
@@ -41,6 +42,10 @@ export interface PlanItem {
   catalogKey: string;
   /** the entry's source string, verbatim */
   source: string;
+  /** the source's ref; null for a local source */
+  ref: GitRef | null;
+  /** the commit the copy on disk was installed from; null with no receipt or a local source */
+  installedCommit: string | null;
   dest: string;
   /** the names asked for that brought this item in; empty for a requested item itself */
   requiredBy: string[];
@@ -183,6 +188,8 @@ export async function buildItem(
     catalog: entry.catalog,
     catalogKey: extra.catalogKey,
     source: entry.source,
+    ref: refOf(entry.source),
+    installedCommit: state.state === "installed" || state.state === "drifted" ? state.receipt.commit : null,
     dest,
     requiredBy: extra.requiredBy,
     provenance: extra.provenance,
