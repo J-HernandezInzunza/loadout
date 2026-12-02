@@ -8,6 +8,7 @@ import { useCatalogStore } from "../stores/catalog.ts";
 import { useToastStore } from "../stores/toasts.ts";
 import type { EntryStop } from "../stores/views.ts";
 import { heldAt } from "../version.ts";
+import ChipIcon from "./ChipIcon.vue";
 import StatusChip from "./StatusChip.vue";
 
 const props = defineProps<{
@@ -159,14 +160,14 @@ const hueByCatalog = computed(() => new Map(props.catalogs.map((c) => [c.id, cat
               class="entry-list__pinned"
               title="Pinned: this catalog's copy installs, whatever the catalog order says"
             >
-              pinned
+              <ChipIcon kind="pin" />pinned
             </span>
             <span
               v-if="heldAt(row.entry.ref)"
               class="entry-list__held"
               title="The catalog holds this entry at one commit; Sync keeps it there"
             >
-              {{ heldAt(row.entry.ref) }}
+              <ChipIcon kind="lock" />{{ heldAt(row.entry.ref) }}
             </span>
             <span
               v-if="row.entry.overriddenBy"

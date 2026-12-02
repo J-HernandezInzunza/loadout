@@ -20,6 +20,7 @@ describe("UI-18: an entry card", () => {
     expect(winner!.find(".entry-list__type").text()).toBe("skill");
     const head = (card: typeof winner) => card!.findAll(".entry-list__head > span").map((s) => s.text());
     expect(head(winner)).toEqual(["tidy", "team", "pinned", "overrides personal", "installed"]);
+    expect(winner!.find(".entry-list__pinned .chip-icon--pin").exists()).toBe(true);
     expect(winner!.find(".entry-list__desc").text()).toBe("tidy does a thing");
     expect(winner!.find(".entry-list__requires").text()).toBe("requires: skill:lint, prompt: style");
     expect(head(loser)).toEqual(["tidy", "personal", "overridden by team", "not installed"]);
@@ -47,6 +48,7 @@ describe("UI-18: an entry card", () => {
     const list = mountList([installedRecord("installed", { name: "design", ref: { kind: "commit", sha } }), installedRecord("installed", { name: "grill" })], false);
     const chips = list.findAll(".entry-list__item").map((card) => card.find(".entry-list__held").exists() && card.find(".entry-list__held").text());
     expect(chips).toEqual(["held at fe3b143", false]);
+    expect(list.find(".entry-list__held .chip-icon--lock").exists()).toBe(true);
     expect(list.find(".entry-list__pinned").exists()).toBe(false);
   });
 

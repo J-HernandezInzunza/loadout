@@ -6,6 +6,7 @@ import { describeDestState, describeInstallAction, destTone, hasDiff, summarizeC
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
+import { useViewStore } from "../stores/views.ts";
 import { planItemVersion } from "../version.ts";
 import BusyIndicator from "./BusyIndicator.vue";
 import PlanItemDiff from "./PlanItemDiff.vue";
@@ -22,6 +23,7 @@ const props = defineProps<{ name: string }>();
 const library = useLibrary();
 const activity = useActivityStore();
 const catalog = useCatalogStore();
+const views = useViewStore();
 const { entries } = storeToRefs(catalog);
 
 const plan = ref<Plan | null>(null);
@@ -431,6 +433,13 @@ onUnmounted(() => void discard());
             </ul>
           </li>
         </ul>
+        <button
+          type="button"
+          class="install-preview__go"
+          @click="views.finishInstall()"
+        >
+          Done
+        </button>
       </template>
     </div>
     <PlanItemDiff
