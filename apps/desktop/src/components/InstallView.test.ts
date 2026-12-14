@@ -68,7 +68,7 @@ describe("UI-28: the install hand-off", () => {
     await flushPromises();
     useViewStore().trail.push({ name: "tidy", catalog: "team" });
     await flushPromises();
-    await wrapper.findAll("button").find((b) => b.text() === "Install and set up")!.trigger("click");
+    await wrapper.find(".page-title__actions button").trigger("click");
     await flushPromises();
     expect(wrapper.find(".page-title__heading").text()).toBe("Install and set up");
     expect(wrapper.find(".entry-install__name").text()).toBe("tidy");

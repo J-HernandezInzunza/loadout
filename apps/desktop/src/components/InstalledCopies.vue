@@ -83,7 +83,11 @@ const isHeld = computed(() => props.entry.ref?.kind === "commit");
 </script>
 
 <template>
-  <section class="copies">
+  <!-- Hidden with nothing installed, as the header's chip says so; kept while a removal's outcome is on show. -->
+  <section
+    v-if="copies.length || outcome"
+    class="copies"
+  >
     <h3 class="copies__heading">
       On this machine ({{ copies.length }})
     </h3>
@@ -119,15 +123,8 @@ const isHeld = computed(() => props.entry.ref?.kind === "commit");
       </template>
     </StatusBanner>
 
-    <p
-      v-if="!copies.length"
-      class="copies__none"
-    >
-      Not installed.
-    </p>
-
     <ul
-      v-else
+      v-if="copies.length"
       class="copies__list"
     >
       <li
@@ -215,12 +212,10 @@ const isHeld = computed(() => props.entry.ref?.kind === "commit");
 <style scoped>
 .copies__heading {
   margin: 0 0 0.5rem;
-  font-size: 0.95rem;
-}
-.copies__none {
-  margin: 0;
-  font-size: 0.88rem;
-  opacity: 0.75;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.5;
 }
 .copies__list {
   list-style: none;

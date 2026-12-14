@@ -92,8 +92,11 @@ const hueOf = (id: string) => catalogHue(catalogs.value.find((c) => c.id === id)
 const sourceLine = computed(() => {
   const source = detail.value?.source;
   if (!source || source.kind === "unknown" || source.kind === "local") return source?.raw ?? "";
-  return `${source.kind} · ${source.org}/${source.repo}`;
+  const host = source.kind === "github" ? "GitHub" : "Bitbucket";
+  return `${source.org}/${source.repo} on ${host}`;
 });
+
+const catalogEditable = computed(() => catalogs.value.some((c) => c.id === detail.value?.entry.catalog && c.editable));
 
 /** Where the source points and what that means for updates; null for a source with no version. */
 const version = computed(() => {
@@ -169,11 +172,6 @@ function brokenBecause(reason: "malformed" | "not_found" | "cycle"): string {
   return "circular dependency";
 }
 
-const handoff = computed(() =>
-  detail.value?.entry.installed
-    ? "Add another copy or refresh this one, and see what this skill needs before it runs."
-    : "Put a copy on this machine, and see what it needs before it runs.",
-);
 </script>
 
 <template>
@@ -203,6 +201,17 @@ const handoff = computed(() =>
           {{ status.status }}
         </StatusChip>
       </template>
+      <template #actions>
+        <!-- The page's main action, in the header: nothing to do for an installed copy but refresh it, so it steps back. -->
+        <button
+          v-if="detail"
+          type="button"
+          :class="{ ghost: detail.entry.installed }"
+          @click="views.installFor = detail.name"
+        >
+          {{ detail.entry.installed ? "Refresh" : "Install and set up" }}
+        </button>
+      </template>
 
       <BusyIndicator
         v-if="loading"
@@ -231,16 +240,15 @@ const handoff = computed(() =>
           {{ version ? "Source and version" : "Source" }}
         </h3>
         <div class="card">
-          <p class="entry-detail__origin">
-            {{ sourceLine }}
-          </p>
-          <p
-            v-if="sourcePath"
-            class="entry-detail__path"
-          >
-            {{ sourcePath }}
-          </p>
           <dl class="entry-detail__version">
+            <dt>Source</dt>
+            <dd class="entry-detail__source">
+              <span class="entry-detail__origin">{{ sourceLine }}</span>
+              <span
+                v-if="sourcePath"
+                class="entry-detail__path"
+              >{{ sourcePath }}</span>
+            </dd>
             <template v-if="version">
               <dt>Version</dt>
               <dd>
@@ -292,19 +300,33 @@ const handoff = computed(() =>
                 <span v-else>No frontmatter in this file.</span>
               </template>
               <template v-else>
+                <span class="entry-detail__line">
+                  <button
+                    type="button"
+                    class="ghost btn-sm"
+                    @click="readFrontmatter('source')"
+                  >
+                    Load from source
+                  </button>
+                  <span class="entry-detail__frontmatter-note">{{ loadHint }}</span>
+                </span>
                 <span
                   v-if="frontmatterFailure"
                   class="entry-detail__frontmatter-failure"
                 >Couldn't read it: {{ frontmatterFailure }}</span>
-                <button
-                  type="button"
-                  class="ghost btn-sm"
-                  @click="readFrontmatter('source')"
-                >
-                  Load from source
-                </button>
-                <span class="entry-detail__frontmatter-note">{{ loadHint }}</span>
               </template>
+            </dd>
+            <dt>Catalog</dt>
+            <dd>
+              <button
+                v-if="catalogEditable"
+                type="button"
+                class="ghost btn-sm"
+                @click="views.manage = { catalog: detail.entry.catalog, entry: detail.name }"
+              >
+                Edit this entry
+              </button>
+              <span>{{ detail.entry.catalog }}</span>
             </dd>
           </dl>
         </div>
@@ -316,21 +338,6 @@ const handoff = computed(() =>
           :affected="dependents.filter((d) => d.installed).map((d) => d.name)"
           @changed="afterWrite()"
         />
-
-        <h3 class="entry-detail__section stack__heading">
-          Install and set up
-        </h3>
-        <div class="card entry-detail__handoff">
-          <p class="entry-detail__handoff-lede">
-            {{ handoff }}
-          </p>
-          <button
-            type="button"
-            @click="views.installFor = detail.name"
-          >
-            Install and set up
-          </button>
-        </div>
 
         <CopyChooser
           class="stack__heading"
@@ -454,19 +461,6 @@ const handoff = computed(() =>
   letter-spacing: 0.03em;
   opacity: 0.6;
 }
-.entry-detail__handoff {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.entry-detail__handoff-lede {
-  flex: 1;
-  min-width: 14rem;
-  margin: 0;
-  font-size: 0.85rem;
-  opacity: 0.8;
-}
 .entry-detail__about {
   display: flex;
   flex-direction: column;
@@ -497,7 +491,6 @@ const handoff = computed(() =>
   letter-spacing: 0.05em;
   opacity: 0.5;
 }
-.entry-detail__origin,
 .entry-detail__path,
 .entry-detail__copy-source {
   margin: 0;
@@ -508,6 +501,19 @@ const handoff = computed(() =>
 }
 .entry-detail__path {
   opacity: 0.55;
+}
+.entry-detail__version .entry-detail__source {
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.entry-detail__origin {
+  overflow-wrap: anywhere;
+}
+.entry-detail__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
 }
 .entry-detail__version {
   display: grid;
