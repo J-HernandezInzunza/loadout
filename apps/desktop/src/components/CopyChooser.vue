@@ -6,9 +6,9 @@ import { catalogHue } from "../catalog.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
-import { useViewStore } from "../stores/views.ts";
 import ChipIcon from "./ChipIcon.vue";
 import StatusBanner from "./StatusBanner.vue";
+import StatusChip from "./StatusChip.vue";
 
 type PinPlan = Parameters<Library["applyPin"]>[0];
 type Copy = EntryDetail["copies"][number];
@@ -18,7 +18,6 @@ const emit = defineEmits<{ changed: [] }>();
 
 const library = useLibrary();
 const activity = useActivityStore();
-const views = useViewStore();
 const { catalogs, entries } = storeToRefs(useCatalogStore());
 
 /** the catalog whose pin action is in flight */
@@ -36,7 +35,6 @@ const pinnedTo = computed(() => props.detail.copies.find((c) => c.pinned)?.catal
 const hueOf = (id: string) => catalogHue(catalogs.value.find((c) => c.id === id)?.precedence ?? 1);
 /** each copy's source string, from the catalog it sits in */
 const sourceOf = (catalog: string) => entries.value.find((e) => e.catalog === catalog && e.name === name.value)?.source ?? "";
-const editable = (id: string) => catalogs.value.some((c) => c.id === id && c.editable);
 
 /**
  * Every copy has a verb, the winner included: pinning it changes nothing today and everything the day the
@@ -113,19 +111,15 @@ watch(name, reset);
 </script>
 
 <template>
-  <section class="copy-chooser">
+  <!-- Only when there is a choice: with one catalog, the source card already says where this comes from. -->
+  <section
+    v-if="choosable"
+    class="copy-chooser"
+  >
     <h3 class="entry-detail__section">
-      <template v-if="choosable">
-        Where this comes from ({{ detail.copies.length }} catalogs)
-      </template>
-      <template v-else>
-        Catalog holding this name
-      </template>
+      Where this comes from ({{ detail.copies.length }} catalogs)
     </h3>
-    <p
-      v-if="choosable"
-      class="entry-detail__copies-lead"
-    >
+    <p class="entry-detail__copies-lead">
       <template v-if="pinnedTo">
         Pinned to <strong>{{ pinnedTo }}</strong>, so its copy installs whatever the catalog order says.
       </template>
@@ -277,20 +271,23 @@ watch(name, reset);
         v-for="copy in detail.copies"
         :key="copy.catalog"
         class="entry-detail__copy"
-        :class="{ 'entry-detail__copy--wins': copy.wins }"
         :style="{ '--catalog-hue': hueOf(copy.catalog) }"
       >
         <div class="entry-detail__copy-head">
           <span class="entry-detail__origin-chip">{{ copy.catalog }}</span>
           <!-- Pinned and first-by-order look alike from outside and are undone by different things. -->
-          <span
-            v-if="copy.pinned"
-            class="entry-detail__pinned"
-          ><ChipIcon kind="pin" />pinned — this is what installs</span>
-          <span
-            v-else-if="copy.wins"
-            class="entry-detail__wins"
-          >first by catalog order — this is what installs</span>
+          <template v-if="copy.pinned">
+            <StatusChip tone="installed">
+              <ChipIcon kind="pin" />pinned
+            </StatusChip>
+            <span class="entry-detail__loses">installs, whatever the catalog order says</span>
+          </template>
+          <template v-else-if="copy.wins">
+            <StatusChip tone="installed">
+              installs
+            </StatusChip>
+            <span class="entry-detail__loses">first by catalog order</span>
+          </template>
           <span
             v-else
             class="entry-detail__loses"
@@ -315,15 +312,6 @@ watch(name, reset);
         <p class="entry-detail__copy-source">
           {{ sourceOf(copy.catalog) }}
         </p>
-        <!-- A pointer, not a form: the edit belongs with the catalog management. -->
-        <button
-          v-if="editable(copy.catalog)"
-          type="button"
-          class="ghost btn-sm entry-detail__edit"
-          @click="views.manage = { catalog: copy.catalog, entry: name }"
-        >
-          Edit this entry in {{ copy.catalog }}
-        </button>
       </li>
     </ul>
   </section>
@@ -348,12 +336,8 @@ watch(name, reset);
 .entry-detail__copy {
   padding: 0.65rem 0.85rem;
   border-radius: 8px;
-  border-left: 3px solid var(--catalog-edge);
-  background: var(--surface-raised);
-  opacity: 0.7;
-}
-.entry-detail__copy--wins {
-  opacity: 1;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-page);
 }
 .entry-detail__copy-head {
   display: flex;
@@ -373,19 +357,6 @@ watch(name, reset);
 .entry-detail__origin-chip--muted {
   background: var(--surface-strong);
   color: inherit;
-}
-.entry-detail__wins {
-  font-size: 0.72rem;
-  color: var(--status-ok-ink);
-  font-weight: 600;
-}
-.entry-detail__pinned {
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--status-ok-ink);
-  background: var(--status-ok-tint);
 }
 .entry-detail__propose {
   margin: 0 0 0.9rem;

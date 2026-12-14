@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { discardsEdits, type Library, type PlanItem } from "@loadout/core";
+import { discardsEdits, parseRepoLink, type Library, type PlanItem } from "@loadout/core";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { describeDestState, describeInstallAction, destTone, hasDiff, summarizeChanges } from "../catalog.ts";
@@ -13,6 +13,7 @@ import PlanItemDiff from "./PlanItemDiff.vue";
 import StatusBanner from "./StatusBanner.vue";
 import StatusChip from "./StatusChip.vue";
 import UiCheckbox from "./ui/UiCheckbox.vue";
+import TypeDot from "./TypeDot.vue";
 import UiSelect from "./ui/UiSelect.vue";
 
 type Plan = Parameters<Library["applyInstall"]>[0];
@@ -62,6 +63,45 @@ const destinationOnly = computed(() => items.value.some((i) => i.preview.kind ==
 const canInstall = computed(
   () => !!plan.value && !installing.value && !unconsented.value.length && items.value.some((i) => i.status === "ready") && (!drifted.value.length || acknowledged.value),
 );
+
+/** The entry this page installs, as against the dependencies it brings. */
+const subject = computed(() => items.value.find((i) => i.name === props.name && !i.requiredBy.length) ?? null);
+
+const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+function listed(parts: string[]): string {
+  if (parts.length < 2) return parts.join("");
+  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+const headline = computed(() => {
+  if (!plan.value) return installed.value ? `Refresh ${props.name}` : `Install ${props.name}`;
+  const ready = items.value.filter((i) => i.status === "ready");
+  if (!ready.length) return `${props.name} can't be installed`;
+  const types = (["skill", "agent", "prompt"] as const).map((type) => ({ type, n: ready.filter((i) => i.type === type).length }));
+  const what = listed(types.filter((t) => t.n > 0).map((t) => counted(t.n, t.type)));
+  const verb = action.value.label === "Reinstall" ? "Reinstalling refreshes" : "Installing puts";
+  return `${verb} ${what} in your Claude directory`;
+});
+
+/** The source repository, or a local source's path, with the version the install brings. */
+const from = computed(() => {
+  const item = subject.value;
+  if (!item) return "";
+  const repo = parseRepoLink(item.source);
+  const where = repo ? `${repo.org}/${repo.name}` : item.source;
+  const version = planItemVersion(item);
+  if (version === null) return where;
+  return `${where}, ${version}`;
+});
+
+/** How much of the copy changes: every file of a new install, or what differs from the copy there. */
+function changeLine(item: PlanItem): string | null {
+  if (item.status !== "ready" || item.preview.kind !== "files") return null;
+  if (!item.preview.newInstall) return summarizeChanges(item.preview);
+  if (!item.fetched) return null;
+  return counted(Object.keys(item.fetched.files).length, "file");
+}
 
 async function discard() {
   const issued = plan.value;
@@ -162,11 +202,7 @@ onUnmounted(() => {
 
 <template>
   <section class="install-preview">
-    <!-- Titled by state: "Install" over an entry already badged installed contradicts itself. -->
-    <h3 class="install-preview__heading">
-      {{ installed ? "Refresh the installed copy" : "Install" }}
-    </h3>
-    <div class="card">
+    <div class="install-preview__body">
       <StatusBanner
         v-if="failure"
         kind="error"
@@ -213,24 +249,44 @@ onUnmounted(() => {
         </label>
       </div>
 
-      <p class="install-preview__note">
-        An install puts one copy in your Claude directory, where every project on this machine can use it. Loadout
-        keeps managing it: it is listed, refreshed by a sync, and removable afterwards.
-      </p>
-
-      <button
-        v-if="plan || failure"
-        type="button"
-        class="ghost"
-        @click="preview()"
+      <!-- What Install will do, before the files: the preview runs by itself, so this is what says it's a preview. -->
+      <section
+        v-if="!report"
+        class="install-preview__summary"
       >
-        Re-check
-      </button>
-      <BusyIndicator
-        v-if="loading"
-        inline
-        label="Fetching and comparing files…"
-      />
+        <h3 class="install-preview__headline">
+          {{ headline }}
+        </h3>
+        <BusyIndicator
+          v-if="loading"
+          inline
+          label="Fetching and comparing files…"
+        />
+        <template v-else-if="plan">
+          <p class="install-preview__scope">
+            Every project on this machine can use what's there. Nothing has been written yet.
+          </p>
+          <dl
+            v-if="subject"
+            class="install-preview__facts"
+          >
+            <dt>From</dt>
+            <dd>{{ from }}</dd>
+            <dt>Into</dt>
+            <dd><code>{{ subject.dest }}</code></dd>
+            <dt>Afterwards</dt>
+            <dd>Listed on this machine, brought up to date by Sync, removable any time.</dd>
+          </dl>
+        </template>
+        <button
+          v-else-if="failure"
+          type="button"
+          class="ghost btn-sm install-preview__retry"
+          @click="preview()"
+        >
+          Re-check
+        </button>
+      </section>
 
       <template v-if="plan">
         <p
@@ -252,9 +308,18 @@ onUnmounted(() => {
         >
           Couldn't fetch the source, so only the destinations are shown, not which files would change.
         </p>
-        <p class="install-preview__scope">
-          nothing has been written
-        </p>
+        <div class="install-preview__list-head">
+          <h4 class="install-preview__label">
+            What gets written
+          </h4>
+          <button
+            type="button"
+            class="ghost btn-sm"
+            @click="preview()"
+          >
+            Re-check
+          </button>
+        </div>
         <ul class="install-preview__plan fade-in">
           <li
             v-for="item in items"
@@ -264,6 +329,7 @@ onUnmounted(() => {
           >
             <span class="install-preview__item-head">
               <strong>{{ item.name }}</strong>
+              <span class="install-preview__type"><TypeDot :type="item.type" />{{ item.type }}</span>
               <span
                 v-if="item.requiredBy.length"
                 class="install-preview__role"
@@ -271,6 +337,10 @@ onUnmounted(() => {
               <StatusChip :tone="destTone(item.state)">
                 {{ describeDestState(item.state) }}
               </StatusChip>
+              <span
+                v-if="changeLine(item)"
+                class="install-preview__changes"
+              >{{ changeLine(item) }}</span>
               <span
                 v-if="planItemVersion(item)"
                 class="install-preview__version"
@@ -379,14 +449,16 @@ onUnmounted(() => {
           Overwrite {{ drifted.length }} locally edited {{ drifted.length === 1 ? "copy" : "copies" }}, discarding those
           edits.
         </label>
-        <button
-          type="button"
-          class="install-preview__go"
-          :disabled="!canInstall"
-          @click="install()"
-        >
-          {{ action.label }}
-        </button>
+        <div class="install-preview__actions">
+          <button
+            type="button"
+            class="install-preview__go"
+            :disabled="!canInstall"
+            @click="install()"
+          >
+            {{ action.label }} {{ name }}
+          </button>
+        </div>
         <BusyIndicator
           v-if="installing"
           inline
@@ -419,7 +491,7 @@ onUnmounted(() => {
           >
             <span class="install-preview__item-head">
               <strong>{{ item.name }}</strong>
-              <span class="install-preview__state">{{ summarizeChanges(item.preview) }}</span>
+              <span class="install-preview__changes">{{ summarizeChanges(item.preview) }}</span>
             </span>
             <code class="install-preview__dest">{{ item.dest }}</code>
             <ul
@@ -467,13 +539,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.install-preview__heading {
-  margin: 0 0 0.5rem;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.5;
-}
 .install-preview__caution {
   margin: 0.5rem 0 0;
   font-size: 0.78rem;
@@ -498,10 +563,69 @@ onUnmounted(() => {
   color: var(--status-attention-ink);
   background: var(--status-attention-tint);
 }
+.install-preview__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.install-preview__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--accent-edge);
+  background: var(--accent-tint);
+}
+.install-preview__headline {
+  margin: 0;
+  font-size: 1.05rem;
+}
 .install-preview__scope {
-  margin: 0.75rem 0 0.5rem;
-  font-size: 0.75rem;
-  opacity: 0.6;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.install-preview__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  margin: 0;
+  font-size: 0.82rem;
+}
+.install-preview__facts dt {
+  opacity: 0.65;
+}
+.install-preview__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.install-preview__facts code {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+.install-preview__retry {
+  align-self: flex-start;
+}
+.install-preview__list-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.install-preview__list-head .install-preview__label {
+  flex: 1;
+  margin: 0;
+}
+.install-preview__type {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.install-preview__actions {
+  display: flex;
+  justify-content: flex-end;
 }
 .install-preview__sources {
   margin-bottom: 0.9rem;
@@ -520,18 +644,6 @@ onUnmounted(() => {
   line-height: 1.45;
   opacity: 0.85;
 }
-.install-preview__note {
-  margin: 0 0 0.6rem;
-  padding: 0.5rem 0.7rem;
-  border-radius: 6px;
-  background: var(--surface-hover);
-  font-size: 0.78rem;
-  line-height: 1.5;
-  opacity: 0.85;
-}
-.install-preview__note code {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-}
 .install-preview__label {
   margin: 0.6rem 0 0.2rem;
   font-size: 0.7rem;
@@ -548,9 +660,10 @@ onUnmounted(() => {
   gap: 0.5rem;
 }
 .install-preview__item {
-  padding: 0.5rem 0.85rem;
+  padding: 0.6rem 0.85rem;
   border-radius: 8px;
-  background: var(--surface-raised);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-page);
 }
 .install-preview__item--drifted {
   border-left: 3px solid var(--status-attention-ink);
@@ -571,13 +684,8 @@ onUnmounted(() => {
   letter-spacing: 0.03em;
   opacity: 0.55;
 }
-.install-preview__state {
-  font-size: 0.7rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: var(--surface-sunken);
-}
-.install-preview__version {
+.install-preview__version,
+.install-preview__changes {
   font-size: 0.78rem;
   opacity: 0.7;
 }

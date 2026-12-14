@@ -68,7 +68,7 @@ describe("UI-28: the install hand-off", () => {
     await flushPromises();
     useViewStore().trail.push({ name: "tidy", catalog: "team" });
     await flushPromises();
-    await wrapper.findAll("button").find((b) => b.text() === "Install and set up")!.trigger("click");
+    await wrapper.find(".page-title__actions button").trigger("click");
     await flushPromises();
     expect(wrapper.find(".page-title__heading").text()).toBe("Install and set up");
     expect(wrapper.find(".entry-install__name").text()).toBe("tidy");
@@ -129,9 +129,9 @@ describe("the preview starts itself", () => {
   it("opens on the preview, with Install ready and nothing to press first", async () => {
     const { wrapper, calls } = await mountInstall([[item("tidy")]]);
     expect(calls).toEqual([["planInstall", ["tidy"], undefined]]);
-    expect(go(wrapper).text()).toBe("Install");
+    expect(go(wrapper).text()).toBe("Install tidy");
     const labels = wrapper.findAll(".install-preview button").map((b) => b.text());
-    expect(labels).toEqual(["Re-check", "View changes", "Install"]);
+    expect(labels).toEqual(["Re-check", "View changes", "Install tidy"]);
   });
 
   it("drops a preview another source overtook, showing only the newer one", async () => {
@@ -158,6 +158,59 @@ describe("the preview starts itself", () => {
   });
 });
 
+describe("the summary", () => {
+  const facts = (w: Wrapper) => w.findAll(".install-preview__facts dd").map((d) => d.text());
+
+  it("says what Install will do: how much goes into the Claude directory, from which commit, and what happens after", async () => {
+    const { wrapper } = await mountInstall([
+      [
+        item("lint", { type: "agent", requiredBy: ["tidy"] }),
+        item("tidy", {
+          ref: { kind: "branch", name: "main" },
+          fetched: { commit: "7a8b9c0bbbb", files: { "SKILL.md": "a", "notes.md": "b" } } as unknown as NonNullable<PlanItem["fetched"]>,
+        }),
+      ],
+    ]);
+    expect(wrapper.find(".install-preview__headline").text()).toBe("Installing puts 1 skill and 1 agent in your Claude directory");
+    expect(facts(wrapper)).toEqual([
+      "acme/skills, follows main, at 7a8b9c0",
+      "/Users/dev/.claude/skills/tidy",
+      "Listed on this machine, brought up to date by Sync, removable any time.",
+    ]);
+    expect(wrapper.findAll(".install-preview__changes").map((c) => c.text())).toEqual(["2 files"]);
+  });
+
+  it("is titled by the entry while it checks, and says Reinstalling when every copy is already there", async () => {
+    const answers: ((items: PlanItem[]) => void)[] = [];
+    const checking = await mountInstall([], {
+      planInstall: () => new Promise((resolve) => answers.push((items) => resolve(ok({ items, opDir: "/tmp/op", fingerprint: "f" } as never)))),
+    });
+    expect(checking.wrapper.find(".install-preview__headline").text()).toBe("Install tidy");
+    expect(checking.wrapper.find(".install-preview__summary .busy").exists()).toBe(true);
+    answers[0]!([item("tidy", { state: "installed" })]);
+    await flushPromises();
+    expect(checking.wrapper.find(".install-preview__headline").text()).toBe("Reinstalling refreshes 1 skill in your Claude directory");
+  });
+
+  it("offers Re-check in the summary when the check failed", async () => {
+    let fails = true;
+    let checks = 0;
+    const { wrapper } = await mountInstall([[item("tidy")]], {
+      planInstall: async () => {
+        checks++;
+        if (fails) return { ok: false, error: { code: "GIT_FAILED", message: "could not reach github.com" }, warnings: [] };
+        return ok({ items: [item("tidy")], opDir: "/tmp/op", fingerprint: "f" } as never);
+      },
+    });
+    expect(wrapper.find(".status-banner--error pre").text()).toBe("could not reach github.com");
+    fails = false;
+    await wrapper.find(".install-preview__retry").trigger("click");
+    await flushPromises();
+    expect(checks).toBe(2);
+    expect(go(wrapper).text()).toBe("Install tidy");
+  });
+});
+
 describe("UI-34: the preview", () => {
   it("lists each destination with its state, dependencies tagged, and which files change, flagging the ones you edited", async () => {
     const { wrapper } = await mountInstall([
@@ -168,21 +221,21 @@ describe("UI-34: the preview", () => {
     ]);
     const heads = wrapper.findAll(".install-preview__item-head").map((h) => h.findAll(":scope > *").map((c) => c.text()));
     expect(heads).toEqual([
-      ["lint", "dependency", "new", "View changes"],
-      ["tidy", "edited locally", "View changes"],
+      ["lint", "skill", "dependency", "new", "View changes"],
+      ["tidy", "skill", "edited locally", "2 modified, 1 added, 1 removed", "View changes"],
     ]);
     expect(wrapper.find(".status-chip--absent").text()).toBe("new");
     expect(wrapper.find(".status-chip--attention").text()).toBe("edited locally");
     expect(wrapper.findAll(".install-preview__files li").map((l) => l.text().replace(/\s+/g, " "))).toEqual(["~ SKILL.md · you edited this", "~ notes.md", "+ new.md", "- old.md"]);
-    expect(wrapper.find(".install-preview__scope").text()).toBe("nothing has been written");
+    expect(wrapper.find(".install-preview__scope").text()).toBe("Every project on this machine can use what's there. Nothing has been written yet.");
   });
 
   it("names each item's version: held at a commit, or the branch with the commit it installs", async () => {
     const sha = "fe3b143d813e0d9f0b22531e4e4c5f239745d643";
     const { wrapper } = await mountInstall([
       [
-        item("design", { requiredBy: ["tidy"], ref: { kind: "commit", sha }, fetched: { commit: sha } as NonNullable<PlanItem["fetched"]> }),
-        item("tidy", { state: "installed", ref: { kind: "branch", name: "main" }, installedCommit: "3c4d5e6aaaa", fetched: { commit: "7a8b9c0bbbb" } as NonNullable<PlanItem["fetched"]> }),
+        item("design", { requiredBy: ["tidy"], ref: { kind: "commit", sha }, fetched: { commit: sha, files: {} } as unknown as NonNullable<PlanItem["fetched"]> }),
+        item("tidy", { state: "installed", ref: { kind: "branch", name: "main" }, installedCommit: "3c4d5e6aaaa", fetched: { commit: "7a8b9c0bbbb", files: {} } as unknown as NonNullable<PlanItem["fetched"]> }),
       ],
     ]);
     expect(wrapper.findAll(".install-preview__version").map((v) => v.text())).toEqual(["held at commit fe3b143", "follows main · 3c4d5e6 → 7a8b9c0"]);
@@ -274,10 +327,10 @@ describe("UI-35: the drift gate", () => {
 describe("UI-36: installing", () => {
   it("says Install, or Reinstall when every destination is already there, with the caution for clean copies", async () => {
     const fresh = await mountInstall([[item("tidy")]]);
-    expect(go(fresh.wrapper).text()).toBe("Install");
+    expect(go(fresh.wrapper).text()).toBe("Install tidy");
 
     const again = await mountInstall([[item("tidy", { state: "installed" })]]);
-    expect(go(again.wrapper).text()).toBe("Reinstall");
+    expect(go(again.wrapper).text()).toBe("Reinstall tidy");
     expect(again.wrapper.find(".install-preview__caution").text()).toBe("Every copy already matches its source, so this only changes anything if the source has moved on since.");
   });
 
@@ -286,7 +339,7 @@ describe("UI-36: installing", () => {
     await go(wrapper).trigger("click");
     await flushPromises();
     expect(wrapper.find(".install-preview__done").text()).toBe("Installed 2 items.");
-    expect(wrapper.findAll(".install-preview__state").map((s) => s.text())).toEqual(["new install", "1 modified, 2 added"]);
+    expect(wrapper.findAll(".install-preview__changes").map((s) => s.text())).toEqual(["new install", "1 modified, 2 added"]);
     expect(wrapper.findAll(".install-preview__files li").map((l) => l.text())).toEqual(["~ SKILL.md", "+ a.md", "+ b.md"]);
   });
 

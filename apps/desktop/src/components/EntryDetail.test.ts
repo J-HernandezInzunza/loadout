@@ -77,6 +77,31 @@ describe("UI-22: the entry page loads", () => {
     expect(texts(wrapper, ".page-title > span")).toEqual(["skill", "team", "installed"]);
   });
 
+  it("offers Install and set up in the header, or a quieter Reinstall once installed, both opening the install page", async () => {
+    const fresh = await mountDetail(detail({ entry: entryRecord({ name: "tidy", catalog: "team" }), installs: [] }));
+    const install = fresh.wrapper.find(".page-title__actions button");
+    expect([install.text(), install.classes("ghost")]).toEqual(["Install and set up", false]);
+    await install.trigger("click");
+    expect(useViewStore().installFor).toBe("tidy");
+
+    const installed = await mountDetail();
+    const refresh = installed.wrapper.find(".page-title__actions button");
+    expect([refresh.text(), refresh.classes("ghost")]).toEqual(["Reinstall", true]);
+  });
+
+  it("calls this copy not installed when the destination holds another catalog's, as the list does", async () => {
+    const entry = installedRecord("installed", { name: "tidy", catalog: "team", overriddenBy: "personal" });
+    const reads: unknown[] = [];
+    const { wrapper } = await mountDetail(detail({ entry: { ...entry, receipt: receipt({ ...entry, catalog: "personal" }) } }), undefined, {
+      frontmatter: async (name, o) => (reads.push(o.from), ok({ from: "source", commit: null, raw: null, fields: [] })),
+    });
+    expect(texts(wrapper, ".page-title .status-chip")).toEqual(["not installed"]);
+    expect(wrapper.find(".page-title__actions button").text()).toBe("Install and set up");
+    expect(texts(wrapper, ".entry-detail__version > dt")).not.toContain("This machine");
+    expect(reads).toEqual([]);
+    expect(wrapper.find(".copies__foreign").text()).toBe("from personal, not team");
+  });
+
   it("again when the page moves to another catalog's copy of the same name", async () => {
     const { wrapper, asked } = await mountDetail();
     await wrapper.setProps({ stop: { name: "tidy", catalog: "personal" } });
@@ -108,11 +133,11 @@ describe("UI-23: a switched-off entry", () => {
 describe("UI-24: the source card", () => {
   it("names a remote source's host, repo and file, and the branch it follows with the commit installed", async () => {
     const { wrapper } = await mountDetail();
-    expect(texts(wrapper, ".card p").slice(0, 2)).toEqual(["github · acme/skills", "skills/tidy/SKILL.md"]);
+    expect(texts(wrapper, ".entry-detail__source > span")).toEqual(["acme/skills on GitHub", "skills/tidy/SKILL.md"]);
     expect(wrapper.findAll("h3")[0]!.text()).toBe("Source and version");
     const commit = detail().entry.receipt!.commit!;
-    expect(texts(wrapper, ".entry-detail__version > dt")).toEqual(["Version", "Updates", "This machine", "Frontmatter"]);
-    expect(texts(wrapper, ".entry-detail__version > dd").slice(0, 3)).toEqual(["Follows main", "Sync brings the newest commit on main.", `Installed at ${commit.slice(0, 7)}`]);
+    expect(texts(wrapper, ".entry-detail__version > dt")).toEqual(["Source", "Version", "Updates", "This machine", "Frontmatter", "Catalog"]);
+    expect(texts(wrapper, ".entry-detail__version > dd").slice(1, 4)).toEqual(["Follows main", "Sync brings the newest commit on main.", `Installed at ${commit.slice(0, 7)}`]);
   });
 
   it("says a source held at a commit stays there, and opens that commit on its host", async () => {
@@ -124,7 +149,7 @@ describe("UI-24: the source card", () => {
       if (cmd === "plugin:opener|open_url") opened.push((payload as { url: string }).url);
     });
     const { wrapper } = await mountDetail(detail({ source }));
-    expect(texts(wrapper, ".entry-detail__version dd").slice(0, 2)).toEqual([
+    expect(texts(wrapper, ".entry-detail__version dd").slice(1, 3)).toEqual([
       "Held at commit fe3b143 View the commit",
       "None by itself: Sync keeps this commit until the catalog names another.",
     ]);
@@ -160,10 +185,10 @@ describe("UI-25: On this machine", () => {
     expect(byHand.wrapper.find(".copies__unmanaged").text()).toBe("Loadout didn't install this copy, so it has no record of what it holds");
   });
 
-  it("says so when nothing is installed", async () => {
+  it("is left out when nothing is installed, as the header's chip says so", async () => {
     const { wrapper } = await mountDetail(detail({ entry: entryRecord({ name: "tidy", catalog: "team" }), installs: [] }));
-    expect(wrapper.find(".copies__heading").text()).toBe("On this machine (0)");
-    expect(wrapper.find(".copies__none").text()).toContain("Not installed anywhere yet.");
+    expect(wrapper.find(".copies").exists()).toBe(false);
+    expect(texts(wrapper, ".page-title .status-chip")).toEqual(["not installed"]);
   });
 });
 
@@ -173,30 +198,33 @@ describe("UI-29: copies and pins", () => {
     { catalog: "team", wins: pinned, subject: true, pinned, overrides: pinned ? ["personal"] : [], overriddenBy: pinned ? null : "personal" },
   ];
 
-  it("says which copy installs and why, with each copy's source, and an edit link only where Loadout writes", async () => {
+  it("says which copy installs and why, with each copy's source", async () => {
     const { wrapper } = await mountDetail(detail({ copies: copies(false) }));
     expect(wrapper.findAll(".entry-detail__section").map((h) => h.text())).toContain("Where this comes from (2 catalogs)");
     expect(wrapper.find(".entry-detail__copies-lead").text()).toContain("Decided by catalog order.");
-    expect(labels(wrapper, ".entry-detail__copy-head")).toEqual(["personal first by catalog order — this is what installs Pin to this", "team overridden by personal Use this one"]);
+    expect(labels(wrapper, ".entry-detail__copy-head")).toEqual(["personal installs first by catalog order Pin to this", "team overridden by personal Use this one"]);
+    expect(wrapper.find(".entry-detail__copy-head .status-chip--installed").text()).toBe("installs");
     expect(texts(wrapper, ".entry-detail__copy-source")).toEqual([
       "https://github.com/acme/skills/blob/main/skills/tidy/SKILL.md",
       "https://github.com/acme/skills/blob/main/skills/tidy/SKILL.md",
     ]);
-
-    const edit = wrapper.findAll(".entry-detail__edit");
-    expect(edit.map((b) => b.text())).toEqual(["Edit this entry in personal", "Edit this entry in team"]);
-    await edit[0]!.trigger("click");
-    expect(useViewStore().current).toEqual({ kind: "catalogs", catalog: "personal", entry: "tidy" });
   });
 
-  it("names the pin when there is one, and calls a single holder the catalog holding the name", async () => {
+  it("names the pin when there is one, and leaves the section out when one catalog holds the name", async () => {
     const pinned = await mountDetail(detail({ copies: copies(true) }));
     expect(pinned.wrapper.find(".entry-detail__copies-lead").text()).toContain("Pinned to team, so its copy installs whatever the catalog order says.");
-    expect(labels(pinned.wrapper, ".entry-detail__copy-head")[1]).toBe("team pinned — this is what installs Clear pin");
+    expect(labels(pinned.wrapper, ".entry-detail__copy-head")[1]).toBe("team pinned installs, whatever the catalog order says Clear pin");
 
     const single = await mountDetail();
-    expect(single.wrapper.findAll(".entry-detail__section").map((h) => h.text())).toContain("Catalog holding this name");
-    expect(single.wrapper.find(".entry-detail__copies-lead").exists()).toBe(false);
+    expect(single.wrapper.find(".copy-chooser").exists()).toBe(false);
+  });
+
+  it("edits this copy's entry from the source card's Catalog row, where Loadout writes to the catalog", async () => {
+    const { wrapper } = await mountDetail();
+    const catalogRow = wrapper.findAll(".entry-detail__version > dd").at(-1)!;
+    expect(catalogRow.findAll(":scope > *").map((c) => c.text())).toEqual(["Edit this entry", "team"]);
+    await catalogRow.find("button").trigger("click");
+    expect(useViewStore().current).toEqual({ kind: "catalogs", catalog: "team", entry: "tidy" });
   });
 });
 
@@ -254,27 +282,24 @@ describe("the frontmatter", () => {
     await flushPromises();
   };
 
-  it("reads the installed copy without asking, under the catalog's labelled description, and says when the two differ", async () => {
+  it("reads the installed copy without asking, under the catalog's labelled description", async () => {
     const asks: unknown[] = [];
     const { wrapper } = await mountDetail(detail(), undefined, { frontmatter: async (name, o) => (asks.push([name, o.catalog, o.from]), ok(read())) });
     expect(asks).toEqual([["tidy", "team", "installed"]]);
     expect(labels(wrapper, ".entry-detail__about")).toEqual([`Catalog description ${detail().entry.description}`]);
-    expect(wrapper.find(".entry-detail__differs").text().replace(/\s+/g, " ")).toBe(
-      "The skill's own description differs from the catalog's. Claude reads the skill's: see Frontmatter below.",
-    );
     expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the copy installed on this machine, at 3c4d5e6.");
     expect(labels(wrapper, ".entry-detail__fields")).toEqual(["name tidy description Tidies up allowed-tools Read, Grep"]);
     expect(wrapper.findAll("button").some((b) => b.text() === "Load from source")).toBe(false);
   });
 
-  it("loads from the source only when asked, says nothing differs when the two agree, and offers again after a failure", async () => {
+  it("loads from the source only when asked, and offers again after a failure", async () => {
     const asks: unknown[] = [];
     let fails = true;
     const { wrapper } = await mountDetail(notInstalled(), undefined, {
       frontmatter: async (_name, o) => {
         asks.push(o.from);
         if (fails) return { ok: false, error: { code: "GIT_FAILED", message: "could not reach github.com" }, warnings: [] };
-        return ok(read({ from: "source", fields: [{ key: "description", value: "  Tidies\n up " }] }));
+        return ok(read({ from: "source" }));
       },
     });
     expect(asks).toEqual([]);
@@ -287,7 +312,6 @@ describe("the frontmatter", () => {
     await press(wrapper, "Load from source");
     expect(asks).toEqual(["source", "source"]);
     expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the source, at 3c4d5e6.");
-    expect(wrapper.find(".entry-detail__differs").exists()).toBe(false);
   });
 
   it("says when the file has none, and shows a block that isn't a mapping as written", async () => {
@@ -296,7 +320,6 @@ describe("the frontmatter", () => {
 
     const odd = await mountDetail(detail(), undefined, { frontmatter: async () => ok(read({ raw: "name: [unclosed", fields: null })) });
     expect(odd.wrapper.find(".entry-detail__raw").text()).toBe("name: [unclosed");
-    expect(odd.wrapper.find(".entry-detail__differs").exists()).toBe(false);
   });
 
   it("drops a read that lands after the page moved to another copy", async () => {

@@ -76,7 +76,7 @@ async function load(quiet = false) {
   }
   detail.value = shown.value;
   // The copy on disk is read without asking, as it needs no network; the source waits for Load from source.
-  if (shown.value.entry.installed) void readFrontmatter("installed");
+  if (holdsThisCopy(shown.value.entry)) void readFrontmatter("installed");
 }
 
 // The catalog too: a name has a copy per catalog, and the list opens the one that was clicked.
@@ -86,14 +86,35 @@ async function afterWrite() {
   await Promise.all([load(true), catalog.reload()]);
 }
 
-const status = computed(() => (detail.value ? installStatus(detail.value.entry) : null));
+/**
+ * Whether the destination holds this page's copy. It is shared by every catalog's copy of the name, so what sits
+ * there may be another catalog's: then this copy isn't installed, as the list says of it.
+ */
+function holdsThisCopy(entry: EntryDetail["entry"]): boolean {
+  if (!entry.installed) return false;
+  if (entry.receipt) return entry.receipt.catalog.id === entry.catalog;
+  // Put there by hand: the copy that wins the name claims it, as in the list.
+  return entry.overriddenBy === null;
+}
+
+const installedHere = computed(() => !!detail.value && holdsThisCopy(detail.value.entry));
+
+const status = computed(() => {
+  const entry = detail.value?.entry;
+  if (!entry) return null;
+  if (entry.installed && !installedHere.value) return { status: "not installed", tone: "absent" as const };
+  return installStatus(entry);
+});
 const hueOf = (id: string) => catalogHue(catalogs.value.find((c) => c.id === id)?.precedence ?? 1);
 
 const sourceLine = computed(() => {
   const source = detail.value?.source;
   if (!source || source.kind === "unknown" || source.kind === "local") return source?.raw ?? "";
-  return `${source.kind} · ${source.org}/${source.repo}`;
+  const host = source.kind === "github" ? "GitHub" : "Bitbucket";
+  return `${source.org}/${source.repo} on ${host}`;
 });
+
+const catalogEditable = computed(() => catalogs.value.some((c) => c.id === detail.value?.entry.catalog && c.editable));
 
 /** Where the source points and what that means for updates; null for a source with no version. */
 const version = computed(() => {
@@ -101,7 +122,7 @@ const version = computed(() => {
   if (!source || source.kind === "unknown" || source.kind === "local") return null;
   const { ref } = source;
   const phrase = refPhrase(ref);
-  const installedCommit = detail.value?.entry.receipt?.commit ?? null;
+  const installedCommit = installedHere.value ? (detail.value?.entry.receipt?.commit ?? null) : null;
   let updates: string;
   let url: string | null = null;
   if (ref.kind === "commit") {
@@ -130,15 +151,6 @@ async function follow(url: string) {
 const sourcePath = computed(() => {
   const source = detail.value?.source;
   return source && source.kind !== "unknown" && source.kind !== "local" ? source.filePath : null;
-});
-
-const frontmatterDescription = computed(() => frontmatter.value?.fields?.find((f) => f.key === "description")?.value ?? null);
-
-const descriptionsDiffer = computed(() => {
-  const own = frontmatterDescription.value;
-  if (own === null || !detail.value) return false;
-  const squash = (text: string) => text.replace(/\s+/g, " ").trim();
-  return squash(own) !== squash(detail.value.entry.description);
 });
 
 /** What the frontmatter row shows once read: the fields, the text as written when it isn't a mapping, or none. */
@@ -178,11 +190,6 @@ function brokenBecause(reason: "malformed" | "not_found" | "cycle"): string {
   return "circular dependency";
 }
 
-const handoff = computed(() =>
-  detail.value?.entry.installed
-    ? "Add another copy or refresh this one, and see what this skill needs before it runs."
-    : "Put a copy on this machine, and see what it needs before it runs.",
-);
 </script>
 
 <template>
@@ -212,6 +219,17 @@ const handoff = computed(() =>
           {{ status.status }}
         </StatusChip>
       </template>
+      <template #actions>
+        <!-- The page's main action, in the header: an installed copy only needs a reinstall, so it steps back. -->
+        <button
+          v-if="detail"
+          type="button"
+          :class="{ ghost: installedHere }"
+          @click="views.installFor = detail.name"
+        >
+          {{ installedHere ? "Reinstall" : "Install and set up" }}
+        </button>
+      </template>
 
       <BusyIndicator
         v-if="loading"
@@ -230,13 +248,6 @@ const handoff = computed(() =>
           </p>
         </div>
         <p
-          v-if="descriptionsDiffer"
-          class="entry-detail__differs"
-        >
-          The {{ detail.entry.type }}'s own description differs from the catalog's. Claude reads the {{ detail.entry.type }}'s: see
-          Frontmatter below.
-        </p>
-        <p
           v-if="detail.entry.disabled"
           class="entry-detail__timing"
         >
@@ -247,16 +258,15 @@ const handoff = computed(() =>
           {{ version ? "Source and version" : "Source" }}
         </h3>
         <div class="card">
-          <p class="entry-detail__origin">
-            {{ sourceLine }}
-          </p>
-          <p
-            v-if="sourcePath"
-            class="entry-detail__path"
-          >
-            {{ sourcePath }}
-          </p>
           <dl class="entry-detail__version">
+            <dt>Source</dt>
+            <dd class="entry-detail__source">
+              <span class="entry-detail__origin">{{ sourceLine }}</span>
+              <span
+                v-if="sourcePath"
+                class="entry-detail__path"
+              >{{ sourcePath }}</span>
+            </dd>
             <template v-if="version">
               <dt>Version</dt>
               <dd>
@@ -308,19 +318,33 @@ const handoff = computed(() =>
                 <span v-else>No frontmatter in this file.</span>
               </template>
               <template v-else>
+                <span class="entry-detail__line">
+                  <button
+                    type="button"
+                    class="ghost btn-sm"
+                    @click="readFrontmatter('source')"
+                  >
+                    Load from source
+                  </button>
+                  <span class="entry-detail__frontmatter-note">{{ loadHint }}</span>
+                </span>
                 <span
                   v-if="frontmatterFailure"
                   class="entry-detail__frontmatter-failure"
                 >Couldn't read it: {{ frontmatterFailure }}</span>
-                <button
-                  type="button"
-                  class="ghost btn-sm"
-                  @click="readFrontmatter('source')"
-                >
-                  Load from source
-                </button>
-                <span class="entry-detail__frontmatter-note">{{ loadHint }}</span>
               </template>
+            </dd>
+            <dt>Catalog</dt>
+            <dd>
+              <button
+                v-if="catalogEditable"
+                type="button"
+                class="ghost btn-sm"
+                @click="views.manage = { catalog: detail.entry.catalog, entry: detail.name }"
+              >
+                Edit this entry
+              </button>
+              <span>{{ detail.entry.catalog }}</span>
             </dd>
           </dl>
         </div>
@@ -332,21 +356,6 @@ const handoff = computed(() =>
           :affected="dependents.filter((d) => d.installed).map((d) => d.name)"
           @changed="afterWrite()"
         />
-
-        <h3 class="entry-detail__section stack__heading">
-          Install and set up
-        </h3>
-        <div class="card entry-detail__handoff">
-          <p class="entry-detail__handoff-lede">
-            {{ handoff }}
-          </p>
-          <button
-            type="button"
-            @click="views.installFor = detail.name"
-          >
-            Install and set up
-          </button>
-        </div>
 
         <CopyChooser
           class="stack__heading"
@@ -470,19 +479,6 @@ const handoff = computed(() =>
   letter-spacing: 0.03em;
   opacity: 0.6;
 }
-.entry-detail__handoff {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-.entry-detail__handoff-lede {
-  flex: 1;
-  min-width: 14rem;
-  margin: 0;
-  font-size: 0.85rem;
-  opacity: 0.8;
-}
 .entry-detail__about {
   display: flex;
   flex-direction: column;
@@ -493,16 +489,6 @@ const handoff = computed(() =>
   text-transform: uppercase;
   letter-spacing: 0.05em;
   opacity: 0.6;
-}
-.entry-detail__differs {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  border-left: 3px solid var(--status-attention-edge);
-  background: var(--status-attention-tint);
-  color: var(--status-attention-ink);
-  font-size: 0.82rem;
-  line-height: 1.5;
 }
 .entry-detail__desc {
   margin: 0;
@@ -523,7 +509,6 @@ const handoff = computed(() =>
   letter-spacing: 0.05em;
   opacity: 0.5;
 }
-.entry-detail__origin,
 .entry-detail__path,
 .entry-detail__copy-source {
   margin: 0;
@@ -534,6 +519,19 @@ const handoff = computed(() =>
 }
 .entry-detail__path {
   opacity: 0.55;
+}
+.entry-detail__version .entry-detail__source {
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.entry-detail__origin {
+  overflow-wrap: anywhere;
+}
+.entry-detail__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
 }
 .entry-detail__version {
   display: grid;
