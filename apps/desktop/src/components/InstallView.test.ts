@@ -74,6 +74,35 @@ describe("UI-28: the install hand-off", () => {
     expect(wrapper.find(".entry-install__name").text()).toBe("tidy");
     expect(wrapper.find(".view__head button").text()).toBe("← tidy");
   });
+
+  /** The app over both catalogs' copies of tidy, opened on one copy's page; planInstall records the catalog it was asked for. */
+  async function openFrom(catalog: string) {
+    const planned: (string | undefined)[] = [];
+    const { wrapper } = mountView(App, {
+      seed: { ...seededState(), entries: two },
+      library: {
+        launch: async () => ok({ state: "ready" as const, catalogs: [] }),
+        planInstall: async (req) => (planned.push(req.catalog), ok({ items: [item("tidy")], opDir: "/tmp/op", fingerprint: "f" } as never)),
+        discardPlan: async () => ok(undefined),
+      },
+    });
+    await flushPromises();
+    useViewStore().trail.push({ name: "tidy", catalog });
+    await flushPromises();
+    await wrapper.find(".page-title__actions button").trigger("click");
+    await flushPromises();
+    const picked = (wrapper.find(".install-preview__source").element as HTMLSelectElement).value;
+    return { wrapper, planned, picked };
+  }
+
+  it("starts on the copy the entry page was about when another catalog overrides it, and on the default otherwise", async () => {
+    const overridden = await openFrom("personal");
+    expect([overridden.picked, overridden.planned]).toEqual(["personal", ["personal"]]);
+    expect(overridden.wrapper.find(".install-preview__remember").text()).toContain("Always use personal for tidy.");
+
+    const winner = await openFrom("team");
+    expect([winner.picked, winner.planned]).toEqual(["", [undefined]]);
+  });
 });
 
 describe("UI-32: the source picker", () => {

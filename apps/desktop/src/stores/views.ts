@@ -46,6 +46,13 @@ export const useViewStore = defineStore("views", () => {
     return { kind: "list" };
   });
 
+  /** The copy the install page starts on: the entry page it was opened from, when that page is about the same name. */
+  const installFrom = computed(() => {
+    const stop = trail.value.at(-1);
+    if (!stop || stop.name !== installFor.value) return null;
+    return stop.catalog;
+  });
+
   /**
    * Drops pages about names the catalogs no longer hold, after a successful load: a removed entry's page
    * would otherwise fail its next read. By name, since another catalog's copy can still answer it.
@@ -61,5 +68,5 @@ export const useViewStore = defineStore("views", () => {
     trail.value = [];
   }
 
-  return { doctor, sync, accounts, loadouts, addingTo, manage, installFor, trail, current, prune, finishInstall };
+  return { doctor, sync, accounts, loadouts, addingTo, manage, installFor, installFrom, trail, current, prune, finishInstall };
 });

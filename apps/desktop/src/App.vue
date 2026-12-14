@@ -72,6 +72,7 @@ onMounted(async () => {
     <InstallView
       v-else-if="current.kind === 'install'"
       :name="current.name"
+      :catalog="views.installFrom"
       :back="views.trail.at(-1)?.name ?? 'Loadout'"
     />
     <AddEntry

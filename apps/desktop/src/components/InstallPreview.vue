@@ -19,7 +19,11 @@ import UiSelect from "./ui/UiSelect.vue";
 type Plan = Parameters<Library["applyInstall"]>[0];
 type Report = Extract<Awaited<ReturnType<Library["applyInstall"]>>, { ok: true }>["value"];
 
-const props = defineProps<{ name: string }>();
+const props = defineProps<{
+  name: string;
+  /** the catalog of the copy the page was opened from, if any */
+  fromCatalog?: string | null;
+}>();
 
 const library = useLibrary();
 const activity = useActivityStore();
@@ -42,8 +46,16 @@ const asking = ref<string | null>(null);
 const viewing = ref<PlanItem | null>(null);
 const confirmReplace = useTemplateRef<HTMLButtonElement[]>("confirmReplace");
 
+/** Opened from a copy another catalog overrides: start on that copy, the one that page was about. */
+function startingSource(): string {
+  const from = props.fromCatalog;
+  if (!from) return "";
+  const overridden = entries.value.some((e) => e.name === props.name && e.catalog === from && e.overriddenBy !== null);
+  return overridden ? from : "";
+}
+
 /** "" installs whatever resolves; another catalog installs that copy, once. */
-const source = ref("");
+const source = ref(startingSource());
 /** pin the chosen catalog before installing, so the next sync keeps it */
 const remember = ref(false);
 
