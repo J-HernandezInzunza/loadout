@@ -1,6 +1,6 @@
 import { entryRecord, installedRecord } from "@loadout/core/testing";
 import { describe, expect, it } from "vitest";
-import { catalogHue, describePush, destTone, installStatus, rowsFor, searchRows, type ListFilter } from "./catalog.ts";
+import { catalogHue, describeAmounts, describePush, destTone, installStatus, listNames, rowsFor, searchRows, type ListFilter } from "./catalog.ts";
 
 const label = (rows: ReturnType<typeof rowsFor>) => rows.map((r) => `${r.entry.name}@${r.entry.catalog}`);
 
@@ -19,7 +19,22 @@ describe("UI-19: the install badge", () => {
       badge(installedRecord("drifted")),
       badge(installedRecord("stale")),
       badge(entryRecord()),
-    ]).toEqual(["installed / installed", "installed outside Loadout / installed", "edited locally / attention", "update available / attention", "not installed / absent"]);
+    ]).toEqual(["installed / installed", "installed outside Loadout / installed", "edited locally / attention", "update available / update", "not installed / absent"]);
+  });
+
+  it("counts by type and lists names for a sentence, folding a long list into how many more", () => {
+    const of = (type: "skill" | "agent" | "prompt") => ({ type });
+    expect([describeAmounts([of("skill")]), describeAmounts([of("skill"), of("agent"), of("skill")]), describeAmounts([of("prompt"), of("agent"), of("skill")])]).toEqual([
+      "1 skill",
+      "2 skills and 1 agent",
+      "1 skill, 1 agent and 1 prompt",
+    ]);
+    expect([listNames(["a"]), listNames(["a", "b"]), listNames(["a", "b", "c", "d", "e"]), listNames(["a", "b", "c", "d", "e", "f"])]).toEqual([
+      "a",
+      "a and b",
+      "a, b, c, d and e",
+      "a, b, c, d and 2 more",
+    ]);
   });
 
   it("calls a copy that is on the machine but switched off disabled, whatever else is true of it", () => {

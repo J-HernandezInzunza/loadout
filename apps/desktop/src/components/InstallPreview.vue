@@ -2,7 +2,7 @@
 import { discardsEdits, parseRepoLink, type Library, type PlanItem } from "@loadout/core";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
-import { describeDestState, describeInstallAction, destTone, hasDiff, replacedCatalog, summarizeChanges } from "../catalog.ts";
+import { describeAmounts, describeDestState, describeInstallAction, destTone, hasDiff, replacedCatalog, summarizeChanges } from "../catalog.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
@@ -81,19 +81,13 @@ const subject = computed(() => items.value.find((i) => i.name === props.name && 
 
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-function listed(parts: string[]): string {
-  if (parts.length < 2) return parts.join("");
-  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
-
 const headline = computed(() => {
   if (!plan.value) return installed.value ? `Refresh ${props.name}` : `Install ${props.name}`;
   const replaced = subject.value ? replacedCatalog(subject.value) : null;
   if (subject.value && replaced) return `Installing replaces ${replaced}'s ${props.name} with ${subject.value.catalog}'s`;
   const ready = items.value.filter((i) => i.status === "ready");
   if (!ready.length) return `${props.name} can't be installed`;
-  const types = (["skill", "agent", "prompt"] as const).map((type) => ({ type, n: ready.filter((i) => i.type === type).length }));
-  const what = listed(types.filter((t) => t.n > 0).map((t) => counted(t.n, t.type)));
+  const what = describeAmounts(ready);
   const verb = action.value.label === "Reinstall" ? "Reinstalling refreshes" : "Installing puts";
   return `${verb} ${what} in your Claude directory`;
 });
