@@ -542,13 +542,15 @@ onUnmounted(() => {
             </ul>
           </li>
         </ul>
-        <button
-          type="button"
-          class="install-preview__go"
-          @click="views.finishInstall()"
-        >
-          Done
-        </button>
+        <div class="install-preview__actions">
+          <button
+            type="button"
+            class="install-preview__go"
+            @click="views.finishInstall()"
+          >
+            Done
+          </button>
+        </div>
       </template>
     </div>
     <PlanItemDiff
