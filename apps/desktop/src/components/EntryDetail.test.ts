@@ -96,10 +96,11 @@ describe("UI-22: the entry page loads", () => {
       frontmatter: async (name, o) => (reads.push(o.from), ok({ from: "source", commit: null, raw: null, fields: [] })),
     });
     expect(texts(wrapper, ".page-title .status-chip")).toEqual(["not installed"]);
+    expect(wrapper.find(".entry-detail__overridden").text()).toBe("overridden by personal");
     expect(wrapper.find(".page-title__actions button").text()).toBe("Install and set up");
     expect(texts(wrapper, ".entry-detail__version > dt")).not.toContain("This machine");
     expect(reads).toEqual([]);
-    expect(wrapper.find(".copies__foreign").text()).toBe("from personal, not team");
+    expect(wrapper.find(".copies__foreign").text()).toBe("personal's copy");
   });
 
   it("again when the page moves to another catalog's copy of the same name", async () => {
@@ -179,7 +180,7 @@ describe("UI-25: On this machine", () => {
   it("says when the copy there came from another catalog, or wasn't installed by Loadout", async () => {
     const entry = installedRecord("installed", { name: "tidy", catalog: "team" });
     const foreign = await mountDetail(detail({ entry: { ...entry, receipt: receipt({ ...entry, catalog: "personal" }) } }));
-    expect(foreign.wrapper.find(".copies__foreign").text()).toBe("from personal, not team");
+    expect(foreign.wrapper.find(".copies__foreign").text()).toBe("personal's copy");
 
     const byHand = await mountDetail(detail({ entry: installedRecord("unmanaged", { name: "tidy", catalog: "team" }) }));
     expect(byHand.wrapper.find(".copies__unmanaged").text()).toBe("Loadout didn't install this copy, so it has no record of what it holds");

@@ -15,6 +15,7 @@ function item(name: string, extra: Partial<PlanItem> = {}): PlanItem {
     catalog: "personal",
     ref: null,
     installedCommit: null,
+    installedFrom: null,
     dest: `/Users/dev/.claude/skills/${name}`,
     requiredBy: [],
     state: "absent",

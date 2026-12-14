@@ -145,7 +145,7 @@ const isHeld = computed(() => props.entry.ref?.kind === "commit");
             v-else-if="copy.fromCatalog !== entry.catalog"
             class="copies__foreign"
           >
-            from {{ copy.fromCatalog }}, not {{ entry.catalog }}
+            {{ copy.fromCatalog }}'s copy
           </span>
           <span class="copies__actions">
             <button

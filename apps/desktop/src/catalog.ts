@@ -234,13 +234,20 @@ export function hasDiff(item: PlanItem): boolean {
   return item.preview.newInstall || summarizeChanges(item.preview) !== "no changes";
 }
 
+/** The catalog whose copy sits at the destination when it isn't this item's, so installing replaces it; else null. */
+export function replacedCatalog(item: PlanItem): string | null {
+  if (item.installedFrom === null || item.installedFrom === item.catalog) return null;
+  return item.installedFrom;
+}
+
 /**
  * The install button, described by the plan rather than by "is it installed somewhere", and a caution
  * per state rather than one blanket warning: a clean copy has no edits to lose, so saying it does would
  * train people to click through. Drift has its own acknowledgement.
  */
 export function describeInstallAction(items: PlanItem[]): { label: string; caution: string | null } {
-  const present = items.filter((i) => i.state !== "absent");
+  // Another catalog's copy at the destination is replaced, not reinstalled.
+  const present = items.filter((i) => i.state !== "absent" && replacedCatalog(i) === null);
   if (!present.length) return { label: "Install", caution: null };
   const everything = present.length === items.length;
   const label = everything ? "Reinstall" : "Install";

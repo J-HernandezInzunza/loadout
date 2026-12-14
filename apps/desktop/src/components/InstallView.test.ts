@@ -20,6 +20,7 @@ function item(name: string, extra: Partial<PlanItem> = {}): PlanItem {
     source: `https://github.com/acme/skills/blob/main/skills/${name}/SKILL.md`,
     ref: null,
     installedCommit: null,
+    installedFrom: null,
     dest: `/Users/dev/.claude/skills/${name}`,
     requiredBy: [],
     provenance: { overrides: [], overriddenBy: null, pinned: false },
@@ -99,6 +100,11 @@ describe("UI-28: the install hand-off", () => {
     const overridden = await openFrom("personal");
     expect([overridden.picked, overridden.planned]).toEqual(["personal", ["personal"]]);
     expect(overridden.wrapper.find(".install-preview__remember").text()).toContain("Always use personal for tidy.");
+
+    const afterwards = () => overridden.wrapper.findAll(".install-preview__facts dd").at(-1)!.text();
+    expect(afterwards()).toBe("Listed on this machine. Sync puts team's copy back unless you tick Always use personal.");
+    await overridden.wrapper.find(".install-preview__remember input").setValue(true);
+    expect(afterwards()).toBe("Listed on this machine, brought up to date by Sync, removable any time.");
 
     const winner = await openFrom("team");
     expect([winner.picked, winner.planned]).toEqual(["", [undefined]]);
@@ -237,6 +243,17 @@ describe("the summary", () => {
     await flushPromises();
     expect(checks).toBe(2);
     expect(go(wrapper).text()).toBe("Install tidy");
+  });
+});
+
+describe("another catalog's copy at the destination", () => {
+  it("says the install replaces it, names whose copy is there, and installs rather than reinstalls", async () => {
+    const { wrapper } = await mountInstall([[item("tidy", { catalog: "personal", state: "installed", installedFrom: "team" })]]);
+    expect(wrapper.find(".install-preview__headline").text()).toBe("Installing replaces team's tidy with personal's");
+    expect(wrapper.find(".install-preview__replaces").text()).toBe("team's copy");
+    expect(wrapper.find(".install-preview__item-head .status-chip").exists()).toBe(false);
+    expect(go(wrapper).text()).toBe("Install tidy");
+    expect(wrapper.find(".install-preview__caution").exists()).toBe(false);
   });
 });
 
