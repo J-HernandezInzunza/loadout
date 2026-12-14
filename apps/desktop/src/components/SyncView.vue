@@ -2,7 +2,7 @@
 import { discardsEdits, type Library, type PlanItem } from "@loadout/core";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { describeAmounts, describeSyncState, hasDiff, isUnchanged, listNames, summarizeChanges, syncTone } from "../catalog.ts";
-import { useLibrary } from "../services.ts";
+import { useLibrary, useReadablePace } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
@@ -19,6 +19,7 @@ type Plan = Parameters<Library["applySync"]>[0];
 type Report = Extract<Awaited<ReturnType<Library["applySync"]>>, { ok: true }>["value"];
 
 const library = useLibrary();
+const pace = useReadablePace();
 const activity = useActivityStore();
 const catalog = useCatalogStore();
 const views = useViewStore();
@@ -113,7 +114,7 @@ async function check(force = false) {
   failure.value = null;
   acknowledged.value = false;
   loading.value = true;
-  const planned = await activity.withActivity("checking every installed entry against its source…", (signal) => library.planSync({ force, signal }));
+  const planned = await activity.withActivity("checking every installed entry against its source…", (signal) => pace(library.planSync({ force, signal })));
   loading.value = false;
   if (planned.ok) plan.value = planned.value;
   else failure.value = planned.error.message;

@@ -2,6 +2,7 @@ import type { GitRef, Library, PlanItem } from "@loadout/core";
 import { receipt } from "@loadout/core/testing";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { READABLE_MS } from "../services.ts";
 import { useViewStore } from "../stores/views.ts";
 import { mountView } from "../testing/mountView.ts";
 import SyncView from "./SyncView.vue";
@@ -279,6 +280,24 @@ describe("UI-38: sync", () => {
     expect(facts(wrapper)).toEqual(["Failed: 1, listed below", "Left: 0 already up to date"]);
     const failed = wrapper.find(".sync__loadout .sync__item--error");
     expect([failed.find(".sync__name").text(), failed.find(".sync__detail").text()]).toEqual(["lint", "clone failed: Permission denied"]);
+  });
+
+  it("holds a check that answers at once on screen for the readable minimum", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const { wrapper } = mountView(SyncView, {
+        readable: READABLE_MS,
+        library: { planSync: async () => ok({ items: [item("tidy")], upToDate: [], unmanaged: [], loadouts: [], opDir: "/tmp/op", fingerprint: "f" } as never) },
+      });
+      await flushPromises();
+      expect(headline(wrapper)).toBe("Checking every installed entry against its source");
+
+      await vi.advanceTimersByTimeAsync(READABLE_MS);
+      await flushPromises();
+      expect(headline(wrapper)).toBe("Syncing updates 1 skill");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("an item's changes", () => {

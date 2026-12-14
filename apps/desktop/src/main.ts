@@ -7,7 +7,7 @@ import "./assets/app.css";
 import App from "./App.vue";
 import { createAuditLog } from "./host-tauri/audit.ts";
 import { createTauriHost, tauriPaths } from "./host-tauri/index.ts";
-import { auditLogKey, libraryKey } from "./services.ts";
+import { auditLogKey, libraryKey, READABLE_MS, readableKey } from "./services.ts";
 import { applyAppearance, storedAppearance } from "./theme.ts";
 
 /** CLAUDE_CONFIG_DIR as the login-shell probe found it; Rust caches the probe in app data (src-tauri/src/path.rs). */
@@ -35,4 +35,4 @@ const library = createLibrary(host, {
   ...(bitbucketId && bitbucketSecret && { bitbucketClient: { id: bitbucketId, secret: bitbucketSecret } }),
 });
 
-createApp(App).use(createPinia()).provide(libraryKey, library).provide(auditLogKey, log).mount("#app");
+createApp(App).use(createPinia()).provide(libraryKey, library).provide(auditLogKey, log).provide(readableKey, READABLE_MS).mount("#app");

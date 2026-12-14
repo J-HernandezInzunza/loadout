@@ -3,7 +3,7 @@ import { discardsEdits, parseRepoLink, type Library, type PlanItem } from "@load
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { describeAmounts, describeDestState, describeInstallAction, destTone, hasDiff, replacedCatalog, summarizeChanges } from "../catalog.ts";
-import { useLibrary } from "../services.ts";
+import { useLibrary, useReadablePace } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
@@ -26,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const library = useLibrary();
+const pace = useReadablePace();
 const activity = useActivityStore();
 const catalog = useCatalogStore();
 const views = useViewStore();
@@ -139,7 +140,7 @@ async function preview() {
   replacing.value = [];
   asking.value = null;
   const planned = await activity.withActivity(`checking what installing ${props.name} would change…`, (signal) =>
-    library.planInstall({ names: [props.name], ...(overriding.value && { catalog: source.value }), signal }),
+    pace(library.planInstall({ names: [props.name], ...(overriding.value && { catalog: source.value }), signal })),
   );
   const superseded = issue !== latest;
   if (superseded) {

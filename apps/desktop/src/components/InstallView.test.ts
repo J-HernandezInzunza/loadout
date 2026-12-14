@@ -3,6 +3,7 @@ import { entryRecord, installedRecord, seededState } from "@loadout/core/testing
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.vue";
+import { READABLE_MS } from "../services.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
 import { mountView } from "../testing/mountView.ts";
@@ -190,6 +191,29 @@ describe("the preview starts itself", () => {
     pending[0]!([item("tidy")]);
     await flushPromises();
     expect(discarded).toEqual(["team"]);
+  });
+});
+
+describe("a check that answers at once", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("stays on screen for the readable minimum before the preview replaces it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const { wrapper } = mountView(InstallView, {
+      seed: { ...seededState(), entries: [entryRecord({ name: "tidy", catalog: "team" })] },
+      props: { name: "tidy", back: "tidy" },
+      readable: READABLE_MS,
+      library: { planInstall: async () => ok({ items: [item("tidy")], opDir: "/tmp/op", fingerprint: "f" } as never) },
+    });
+    await flushPromises();
+    expect(wrapper.find(".install-preview__summary .busy").exists()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(READABLE_MS - 1);
+    expect(go(wrapper).exists()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+    expect(go(wrapper).text()).toBe("Install tidy");
   });
 });
 

@@ -4,7 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { catalogHue, installStatus, SESSION_TIMING } from "../catalog.ts";
-import { useLibrary } from "../services.ts";
+import { useLibrary, useReadablePace } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useToastStore } from "../stores/toasts.ts";
@@ -25,6 +25,7 @@ const props = defineProps<{
 }>();
 
 const library = useLibrary();
+const pace = useReadablePace();
 const activity = useActivityStore();
 const views = useViewStore();
 const catalog = useCatalogStore();
@@ -47,7 +48,11 @@ async function readFrontmatter(from: Frontmatter["from"]) {
   frontmatterLoading.value = true;
   frontmatterFailure.value = null;
   const label = from === "source" ? `fetching ${name}'s frontmatter from its source…` : `reading ${name}'s frontmatter…`;
-  const result = await activity.withActivity(label, (signal) => library.frontmatter(name, { catalog, from, signal }));
+  // From disk it is instant and opens with the page; a fetch is a check the user asked for, so it is paced.
+  const result = await activity.withActivity(label, (signal) => {
+    const read = library.frontmatter(name, { catalog, from, signal });
+    return from === "source" ? pace(read) : read;
+  });
   if (read !== frontmatterRead) return;
   frontmatterLoading.value = false;
   if (result.ok) frontmatter.value = result.value;
