@@ -2,7 +2,7 @@
 import { discardsEdits, parseRepoLink, type Library, type PlanItem } from "@loadout/core";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
-import { describeDestState, describeInstallAction, destTone, hasDiff, summarizeChanges } from "../catalog.ts";
+import { describeDestState, describeInstallAction, destTone, hasDiff, replacedCatalog, summarizeChanges } from "../catalog.ts";
 import { useLibrary } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
@@ -19,7 +19,11 @@ import UiSelect from "./ui/UiSelect.vue";
 type Plan = Parameters<Library["applyInstall"]>[0];
 type Report = Extract<Awaited<ReturnType<Library["applyInstall"]>>, { ok: true }>["value"];
 
-const props = defineProps<{ name: string }>();
+const props = defineProps<{
+  name: string;
+  /** the catalog of the copy the page was opened from, if any */
+  fromCatalog?: string | null;
+}>();
 
 const library = useLibrary();
 const activity = useActivityStore();
@@ -42,8 +46,16 @@ const asking = ref<string | null>(null);
 const viewing = ref<PlanItem | null>(null);
 const confirmReplace = useTemplateRef<HTMLButtonElement[]>("confirmReplace");
 
+/** Opened from a copy another catalog overrides: start on that copy, the one that page was about. */
+function startingSource(): string {
+  const from = props.fromCatalog;
+  if (!from) return "";
+  const overridden = entries.value.some((e) => e.name === props.name && e.catalog === from && e.overriddenBy !== null);
+  return overridden ? from : "";
+}
+
 /** "" installs whatever resolves; another catalog installs that copy, once. */
-const source = ref("");
+const source = ref(startingSource());
 /** pin the chosen catalog before installing, so the next sync keeps it */
 const remember = ref(false);
 
@@ -76,12 +88,22 @@ function listed(parts: string[]): string {
 
 const headline = computed(() => {
   if (!plan.value) return installed.value ? `Refresh ${props.name}` : `Install ${props.name}`;
+  const replaced = subject.value ? replacedCatalog(subject.value) : null;
+  if (subject.value && replaced) return `Installing replaces ${replaced}'s ${props.name} with ${subject.value.catalog}'s`;
   const ready = items.value.filter((i) => i.status === "ready");
   if (!ready.length) return `${props.name} can't be installed`;
   const types = (["skill", "agent", "prompt"] as const).map((type) => ({ type, n: ready.filter((i) => i.type === type).length }));
   const what = listed(types.filter((t) => t.n > 0).map((t) => counted(t.n, t.type)));
   const verb = action.value.label === "Reinstall" ? "Reinstalling refreshes" : "Installing puts";
   return `${verb} ${what} in your Claude directory`;
+});
+
+/** A one-off install from a catalog that doesn't win the name lasts until Sync, unless it is pinned. */
+const afterwards = computed(() => {
+  const oneOff = overriding.value && !remember.value;
+  if (!oneOff) return "Listed on this machine, brought up to date by Sync, removable any time.";
+  const winner = resolving.value || "the default catalog";
+  return `Listed on this machine. Sync puts ${winner}'s copy back unless you tick Always use ${source.value}.`;
 });
 
 /** The source repository, or a local source's path, with the version the install brings. */
@@ -275,7 +297,7 @@ onUnmounted(() => {
             <dt>Into</dt>
             <dd><code>{{ subject.dest }}</code></dd>
             <dt>Afterwards</dt>
-            <dd>Listed on this machine, brought up to date by Sync, removable any time.</dd>
+            <dd>{{ afterwards }}</dd>
           </dl>
         </template>
         <button
@@ -334,7 +356,14 @@ onUnmounted(() => {
                 v-if="item.requiredBy.length"
                 class="install-preview__role"
               >dependency</span>
-              <StatusChip :tone="destTone(item.state)">
+              <span
+                v-if="item.state === 'installed' && replacedCatalog(item)"
+                class="install-preview__replaces"
+              >{{ replacedCatalog(item) }}'s copy</span>
+              <StatusChip
+                v-else
+                :tone="destTone(item.state)"
+              >
                 {{ describeDestState(item.state) }}
               </StatusChip>
               <span
@@ -622,6 +651,13 @@ onUnmounted(() => {
   gap: 0.3rem;
   font-size: 0.72rem;
   opacity: 0.75;
+}
+.install-preview__replaces {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--status-override-tint);
+  color: var(--status-attention-ink);
 }
 .install-preview__actions {
   display: flex;

@@ -20,6 +20,7 @@ function item(name: string, extra: Partial<PlanItem> = {}): PlanItem {
     source: `https://github.com/acme/skills/blob/main/skills/${name}/SKILL.md`,
     ref: null,
     installedCommit: null,
+    installedFrom: null,
     dest: `/Users/dev/.claude/skills/${name}`,
     requiredBy: [],
     provenance: { overrides: [], overriddenBy: null, pinned: false },
@@ -73,6 +74,40 @@ describe("UI-28: the install hand-off", () => {
     expect(wrapper.find(".page-title__heading").text()).toBe("Install and set up");
     expect(wrapper.find(".entry-install__name").text()).toBe("tidy");
     expect(wrapper.find(".view__head button").text()).toBe("← tidy");
+  });
+
+  /** The app over both catalogs' copies of tidy, opened on one copy's page; planInstall records the catalog it was asked for. */
+  async function openFrom(catalog: string) {
+    const planned: (string | undefined)[] = [];
+    const { wrapper } = mountView(App, {
+      seed: { ...seededState(), entries: two },
+      library: {
+        launch: async () => ok({ state: "ready" as const, catalogs: [] }),
+        planInstall: async (req) => (planned.push(req.catalog), ok({ items: [item("tidy")], opDir: "/tmp/op", fingerprint: "f" } as never)),
+        discardPlan: async () => ok(undefined),
+      },
+    });
+    await flushPromises();
+    useViewStore().trail.push({ name: "tidy", catalog });
+    await flushPromises();
+    await wrapper.find(".page-title__actions button").trigger("click");
+    await flushPromises();
+    const picked = (wrapper.find(".install-preview__source").element as HTMLSelectElement).value;
+    return { wrapper, planned, picked };
+  }
+
+  it("starts on the copy the entry page was about when another catalog overrides it, and on the default otherwise", async () => {
+    const overridden = await openFrom("personal");
+    expect([overridden.picked, overridden.planned]).toEqual(["personal", ["personal"]]);
+    expect(overridden.wrapper.find(".install-preview__remember").text()).toContain("Always use personal for tidy.");
+
+    const afterwards = () => overridden.wrapper.findAll(".install-preview__facts dd").at(-1)!.text();
+    expect(afterwards()).toBe("Listed on this machine. Sync puts team's copy back unless you tick Always use personal.");
+    await overridden.wrapper.find(".install-preview__remember input").setValue(true);
+    expect(afterwards()).toBe("Listed on this machine, brought up to date by Sync, removable any time.");
+
+    const winner = await openFrom("team");
+    expect([winner.picked, winner.planned]).toEqual(["", [undefined]]);
   });
 });
 
@@ -208,6 +243,17 @@ describe("the summary", () => {
     await flushPromises();
     expect(checks).toBe(2);
     expect(go(wrapper).text()).toBe("Install tidy");
+  });
+});
+
+describe("another catalog's copy at the destination", () => {
+  it("says the install replaces it, names whose copy is there, and installs rather than reinstalls", async () => {
+    const { wrapper } = await mountInstall([[item("tidy", { catalog: "personal", state: "installed", installedFrom: "team" })]]);
+    expect(wrapper.find(".install-preview__headline").text()).toBe("Installing replaces team's tidy with personal's");
+    expect(wrapper.find(".install-preview__replaces").text()).toBe("team's copy");
+    expect(wrapper.find(".install-preview__item-head .status-chip").exists()).toBe(false);
+    expect(go(wrapper).text()).toBe("Install tidy");
+    expect(wrapper.find(".install-preview__caution").exists()).toBe(false);
   });
 });
 

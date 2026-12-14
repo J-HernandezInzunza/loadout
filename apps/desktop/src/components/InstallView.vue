@@ -5,6 +5,8 @@ import PageHeader from "./PageHeader.vue";
 
 defineProps<{
   name: string;
+  /** the catalog of the copy the page was opened from, if any */
+  catalog?: string | null;
   /** the title of the page Back returns to */
   back: string;
 }>();
@@ -23,7 +25,10 @@ const views = useViewStore();
       <template #badges>
         <span class="entry-install__name">{{ name }}</span>
       </template>
-      <InstallPreview :name="name" />
+      <InstallPreview
+        :name="name"
+        :from-catalog="catalog ?? null"
+      />
     </PageHeader>
   </section>
 </template>

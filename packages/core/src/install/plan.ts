@@ -46,6 +46,8 @@ export interface PlanItem {
   ref: GitRef | null;
   /** the commit the copy on disk was installed from; null with no receipt or a local source */
   installedCommit: string | null;
+  /** the catalog whose copy is on disk, from its receipt; null with no receipt */
+  installedFrom: string | null;
   dest: string;
   /** the names asked for that brought this item in; empty for a requested item itself */
   requiredBy: string[];
@@ -190,6 +192,7 @@ export async function buildItem(
     source: entry.source,
     ref: refOf(entry.source),
     installedCommit: state.state === "installed" || state.state === "drifted" ? state.receipt.commit : null,
+    installedFrom: state.state === "installed" || state.state === "drifted" ? state.receipt.catalog.id : null,
     dest,
     requiredBy: extra.requiredBy,
     provenance: extra.provenance,

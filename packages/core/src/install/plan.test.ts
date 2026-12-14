@@ -131,7 +131,7 @@ describe("planInstall", () => {
     });
   });
 
-  it("names each item's ref, the commit its copy came from, and the commit it would install", async () => {
+  it("names each item's ref, the commit and catalog its copy came from, and the commit it would install", async () => {
     const { sb, h, ctx, plan, home } = await setup({ team: [] });
     const remote = h.createRepo("github.com", "o/r");
     const old = remote.commit({ "skills/a/SKILL.md": "a\n", "skills/b/SKILL.md": "b\n" });
@@ -143,12 +143,12 @@ describe("planInstall", () => {
     ]));
     const dest = destFor(home, "skill", "a");
     await put(join(dest, "SKILL.md"), "a\n");
-    await ctx.receipts.put({ dest, type: "skill", name: "a", catalog: { id: "team", key: "k" }, source: gh("skills/a/SKILL.md"), commit: old, sourceOid: null, files: await fileManifest(sb.host, dest), installedAt: "2026-10-28T12:00:00.000Z" });
+    await ctx.receipts.put({ dest, type: "skill", name: "a", catalog: { id: "personal", key: "k" }, source: gh("skills/a/SKILL.md"), commit: old, sourceOid: null, files: await fileManifest(sb.host, dest), installedAt: "2026-10-28T12:00:00.000Z" });
 
     const { value } = await plan(["b"]);
-    expect(value.items.map((i) => [i.name, i.ref, i.installedCommit, i.fetched?.commit])).toEqual([
-      ["a", { kind: "branch", name: "main" }, old, tip],
-      ["b", { kind: "commit", sha: old }, null, old],
+    expect(value.items.map((i) => [i.name, i.ref, i.installedCommit, i.installedFrom, i.fetched?.commit])).toEqual([
+      ["a", { kind: "branch", name: "main" }, old, "personal", tip],
+      ["b", { kind: "commit", sha: old }, null, null, old],
     ]);
   });
 

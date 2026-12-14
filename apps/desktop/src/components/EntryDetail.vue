@@ -212,6 +212,13 @@ function brokenBecause(reason: "malformed" | "not_found" | "cycle"): string {
         >
           {{ detail.entry.catalog }}
         </span>
+        <!-- As the list row says it, so the page opened from that row reads the same. -->
+        <span
+          v-if="detail?.entry.overriddenBy"
+          class="entry-detail__overridden"
+        >
+          overridden by {{ detail.entry.overriddenBy }}
+        </span>
         <StatusChip
           v-if="status"
           :tone="status.tone"
@@ -478,6 +485,13 @@ function brokenBecause(reason: "malformed" | "not_found" | "cycle"): string {
   text-transform: uppercase;
   letter-spacing: 0.03em;
   opacity: 0.6;
+}
+.entry-detail__overridden {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--status-override-tint);
+  color: var(--status-attention-ink);
 }
 .entry-detail__about {
   display: flex;
