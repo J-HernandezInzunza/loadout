@@ -14,7 +14,6 @@ describe("install a skill", () => {
     await chapter(b, "Install a skill", "See what goes where before anything is written");
     await press(b, "Open test-first");
     await press(b, "Install and set up");
-    await press(b, "Preview install");
     await sees(b, "nothing has been written");
     expect(existsSync(dest)).toBe(false);
 
