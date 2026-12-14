@@ -14,10 +14,10 @@ describe("install a skill", () => {
     await chapter(b, "Install a skill", "See what goes where before anything is written");
     await press(b, "Open test-first");
     await press(b, "Install and set up");
-    await sees(b, "nothing has been written");
+    await sees(b, "Nothing has been written yet");
     expect(existsSync(dest)).toBe(false);
 
-    await press(b, "Install");
+    await press(b, "Install test-first");
     await sees(b, "Installed 1 item");
     expect(existsSync(dest)).toBe(true);
   });
