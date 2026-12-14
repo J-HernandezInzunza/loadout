@@ -76,7 +76,7 @@ async function load(quiet = false) {
   }
   detail.value = shown.value;
   // The copy on disk is read without asking, as it needs no network; the source waits for Load from source.
-  if (shown.value.entry.installed) void readFrontmatter("installed");
+  if (holdsThisCopy(shown.value.entry)) void readFrontmatter("installed");
 }
 
 // The catalog too: a name has a copy per catalog, and the list opens the one that was clicked.
@@ -86,7 +86,25 @@ async function afterWrite() {
   await Promise.all([load(true), catalog.reload()]);
 }
 
-const status = computed(() => (detail.value ? installStatus(detail.value.entry) : null));
+/**
+ * Whether the destination holds this page's copy. It is shared by every catalog's copy of the name, so what sits
+ * there may be another catalog's: then this copy isn't installed, as the list says of it.
+ */
+function holdsThisCopy(entry: EntryDetail["entry"]): boolean {
+  if (!entry.installed) return false;
+  if (entry.receipt) return entry.receipt.catalog.id === entry.catalog;
+  // Put there by hand: the copy that wins the name claims it, as in the list.
+  return entry.overriddenBy === null;
+}
+
+const installedHere = computed(() => !!detail.value && holdsThisCopy(detail.value.entry));
+
+const status = computed(() => {
+  const entry = detail.value?.entry;
+  if (!entry) return null;
+  if (entry.installed && !installedHere.value) return { status: "not installed", tone: "absent" as const };
+  return installStatus(entry);
+});
 const hueOf = (id: string) => catalogHue(catalogs.value.find((c) => c.id === id)?.precedence ?? 1);
 
 const sourceLine = computed(() => {
@@ -104,7 +122,7 @@ const version = computed(() => {
   if (!source || source.kind === "unknown" || source.kind === "local") return null;
   const { ref } = source;
   const phrase = refPhrase(ref);
-  const installedCommit = detail.value?.entry.receipt?.commit ?? null;
+  const installedCommit = installedHere.value ? (detail.value?.entry.receipt?.commit ?? null) : null;
   let updates: string;
   let url: string | null = null;
   if (ref.kind === "commit") {
@@ -202,14 +220,14 @@ function brokenBecause(reason: "malformed" | "not_found" | "cycle"): string {
         </StatusChip>
       </template>
       <template #actions>
-        <!-- The page's main action, in the header: nothing to do for an installed copy but refresh it, so it steps back. -->
+        <!-- The page's main action, in the header: an installed copy only needs a reinstall, so it steps back. -->
         <button
           v-if="detail"
           type="button"
-          :class="{ ghost: detail.entry.installed }"
+          :class="{ ghost: installedHere }"
           @click="views.installFor = detail.name"
         >
-          {{ detail.entry.installed ? "Refresh" : "Install and set up" }}
+          {{ installedHere ? "Reinstall" : "Install and set up" }}
         </button>
       </template>
 

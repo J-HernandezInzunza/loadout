@@ -77,7 +77,7 @@ describe("UI-22: the entry page loads", () => {
     expect(texts(wrapper, ".page-title > span")).toEqual(["skill", "team", "installed"]);
   });
 
-  it("offers Install and set up in the header, or a quieter Refresh once installed, both opening the install page", async () => {
+  it("offers Install and set up in the header, or a quieter Reinstall once installed, both opening the install page", async () => {
     const fresh = await mountDetail(detail({ entry: entryRecord({ name: "tidy", catalog: "team" }), installs: [] }));
     const install = fresh.wrapper.find(".page-title__actions button");
     expect([install.text(), install.classes("ghost")]).toEqual(["Install and set up", false]);
@@ -86,7 +86,20 @@ describe("UI-22: the entry page loads", () => {
 
     const installed = await mountDetail();
     const refresh = installed.wrapper.find(".page-title__actions button");
-    expect([refresh.text(), refresh.classes("ghost")]).toEqual(["Refresh", true]);
+    expect([refresh.text(), refresh.classes("ghost")]).toEqual(["Reinstall", true]);
+  });
+
+  it("calls this copy not installed when the destination holds another catalog's, as the list does", async () => {
+    const entry = installedRecord("installed", { name: "tidy", catalog: "team", overriddenBy: "personal" });
+    const reads: unknown[] = [];
+    const { wrapper } = await mountDetail(detail({ entry: { ...entry, receipt: receipt({ ...entry, catalog: "personal" }) } }), undefined, {
+      frontmatter: async (name, o) => (reads.push(o.from), ok({ from: "source", commit: null, raw: null, fields: [] })),
+    });
+    expect(texts(wrapper, ".page-title .status-chip")).toEqual(["not installed"]);
+    expect(wrapper.find(".page-title__actions button").text()).toBe("Install and set up");
+    expect(texts(wrapper, ".entry-detail__version > dt")).not.toContain("This machine");
+    expect(reads).toEqual([]);
+    expect(wrapper.find(".copies__foreign").text()).toBe("from personal, not team");
   });
 
   it("again when the page moves to another catalog's copy of the same name", async () => {
