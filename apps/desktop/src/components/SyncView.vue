@@ -163,7 +163,7 @@ onUnmounted(() => void discard());
         <BusyIndicator
           v-if="loading"
           inline
-          label="Checking every installed entry against its source…"
+          label="Contacting each source…"
         />
         <template v-else-if="plan">
           <p class="sync__scope">
