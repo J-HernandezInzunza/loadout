@@ -19,6 +19,7 @@ export type { PlanItem } from "./install/plan.ts";
 export type { FileDiff } from "./install/itemDiff.ts";
 export type { AccountHost } from "./accounts/accounts.ts";
 export type { ApiBases } from "./accounts/apiBases.ts";
+export type { Frontmatter } from "./frontmatter/frontmatter.ts";
 export type { CatalogRepo, HostedRepo } from "./git/repos.ts";
 export { parseRepoLink, type RepoLink } from "./source/source.ts";
 export type { AccountInfo } from "./config/config.ts";

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EntryDetail } from "@loadout/core";
+import type { EntryDetail, Frontmatter } from "@loadout/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
@@ -35,16 +35,48 @@ const detail = ref<EntryDetail | null>(null);
 const loading = ref(false);
 const failure = ref<string | null>(null);
 
+const frontmatter = ref<Frontmatter | null>(null);
+const frontmatterLoading = ref(false);
+const frontmatterFailure = ref<string | null>(null);
+/** Counts reads started; one that lands after the page moved on, or after a newer read, is dropped. */
+let frontmatterRead = 0;
+
+async function readFrontmatter(from: Frontmatter["from"]) {
+  const { name, catalog } = props.stop;
+  const read = ++frontmatterRead;
+  frontmatterLoading.value = true;
+  frontmatterFailure.value = null;
+  const label = from === "source" ? `fetching ${name}'s frontmatter from its source…` : `reading ${name}'s frontmatter…`;
+  const result = await activity.withActivity(label, (signal) => library.frontmatter(name, { catalog, from, signal }));
+  if (read !== frontmatterRead) return;
+  frontmatterLoading.value = false;
+  if (result.ok) frontmatter.value = result.value;
+  else frontmatterFailure.value = result.error.message;
+}
+
+function forgetFrontmatter() {
+  frontmatterRead++;
+  frontmatter.value = null;
+  frontmatterLoading.value = false;
+  frontmatterFailure.value = null;
+}
+
 /** `quiet` after a write on this page: the page stays up, so the outcome banner on it stays readable. */
 async function load(quiet = false) {
   const { name, catalog } = props.stop;
   loading.value = !quiet;
   failure.value = null;
   if (!quiet) detail.value = null;
+  forgetFrontmatter();
   const shown = await activity.withActivity(`reading ${name}…`, () => library.show(name, { catalog }));
   loading.value = false;
-  if (shown.ok) detail.value = shown.value;
-  else failure.value = shown.error.message;
+  if (!shown.ok) {
+    failure.value = shown.error.message;
+    return;
+  }
+  detail.value = shown.value;
+  // The copy on disk is read without asking, as it needs no network; the source waits for Load from source.
+  if (shown.value.entry.installed) void readFrontmatter("installed");
 }
 
 // The catalog too: a name has a copy per catalog, and the list opens the one that was clicked.
@@ -98,6 +130,41 @@ async function follow(url: string) {
 const sourcePath = computed(() => {
   const source = detail.value?.source;
   return source && source.kind !== "unknown" && source.kind !== "local" ? source.filePath : null;
+});
+
+const frontmatterDescription = computed(() => frontmatter.value?.fields?.find((f) => f.key === "description")?.value ?? null);
+
+const descriptionsDiffer = computed(() => {
+  const own = frontmatterDescription.value;
+  if (own === null || !detail.value) return false;
+  const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+  return squash(own) !== squash(detail.value.entry.description);
+});
+
+/** What the frontmatter row shows once read: the fields, the text as written when it isn't a mapping, or none. */
+const frontmatterShape = computed(() => {
+  const read = frontmatter.value;
+  if (!read) return null;
+  const hasFields = !!read.fields?.length;
+  if (hasFields) return "fields";
+  const unparsed = read.raw !== null && read.fields === null;
+  if (unparsed) return "raw";
+  return "none";
+});
+
+const frontmatterFrom = computed(() => {
+  const read = frontmatter.value;
+  if (!read) return "";
+  const where = read.from === "installed" ? "From the copy installed on this machine" : "From the source";
+  if (read.commit === null) return `${where}.`;
+  return `${where}, at ${shortSha(read.commit)}.`;
+});
+
+const loadHint = computed(() => {
+  const source = detail.value?.source;
+  const remote = source && source.kind !== "unknown" && source.kind !== "local";
+  if (remote) return `Reads ${source.filename} from ${source.org}/${source.repo}. Nothing is installed.`;
+  return "Reads the file at its source. Nothing is installed.";
 });
 
 const declared = computed(() => detail.value?.requires.filter((d) => d.direct) ?? []);
@@ -156,8 +223,18 @@ const handoff = computed(() =>
         :detail="failure"
       />
       <template v-else-if="detail">
-        <p class="entry-detail__desc">
-          {{ detail.entry.description }}
+        <div class="entry-detail__about">
+          <span class="entry-detail__label">Catalog description</span>
+          <p class="entry-detail__desc">
+            {{ detail.entry.description }}
+          </p>
+        </div>
+        <p
+          v-if="descriptionsDiffer"
+          class="entry-detail__differs"
+        >
+          The {{ detail.entry.type }}'s own description differs from the catalog's. Claude reads the {{ detail.entry.type }}'s: see
+          Frontmatter below.
         </p>
         <p
           v-if="detail.entry.disabled"
@@ -179,31 +256,72 @@ const handoff = computed(() =>
           >
             {{ sourcePath }}
           </p>
-          <dl
-            v-if="version"
-            class="entry-detail__version"
-          >
-            <dt>Version</dt>
-            <dd>
-              <strong><ChipIcon
-                v-if="version.isHeld"
-                kind="lock"
-              />{{ version.phrase }}</strong>
-              <button
-                v-if="version.url"
-                type="button"
-                class="ghost btn-sm"
-                @click="follow(version.url)"
-              >
-                View the commit
-              </button>
-            </dd>
-            <dt>Updates</dt>
-            <dd>{{ version.updates }}</dd>
-            <template v-if="version.installed">
-              <dt>This machine</dt>
-              <dd>Installed at <code>{{ version.installed }}</code></dd>
+          <dl class="entry-detail__version">
+            <template v-if="version">
+              <dt>Version</dt>
+              <dd>
+                <strong><ChipIcon
+                  v-if="version.isHeld"
+                  kind="lock"
+                />{{ version.phrase }}</strong>
+                <button
+                  v-if="version.url"
+                  type="button"
+                  class="ghost btn-sm"
+                  @click="follow(version.url)"
+                >
+                  View the commit
+                </button>
+              </dd>
+              <dt>Updates</dt>
+              <dd>{{ version.updates }}</dd>
+              <template v-if="version.installed">
+                <dt>This machine</dt>
+                <dd>Installed at <code>{{ version.installed }}</code></dd>
+              </template>
             </template>
+            <dt>Frontmatter</dt>
+            <dd class="entry-detail__frontmatter">
+              <BusyIndicator
+                v-if="frontmatterLoading"
+                inline
+                label="Reading the frontmatter…"
+              />
+              <template v-else-if="frontmatter">
+                <span class="entry-detail__frontmatter-note">{{ frontmatterFrom }}</span>
+                <dl
+                  v-if="frontmatterShape === 'fields'"
+                  class="entry-detail__fields"
+                >
+                  <template
+                    v-for="field in frontmatter.fields"
+                    :key="field.key"
+                  >
+                    <dt>{{ field.key }}</dt>
+                    <dd>{{ field.value }}</dd>
+                  </template>
+                </dl>
+                <template v-else-if="frontmatterShape === 'raw'">
+                  <span class="entry-detail__frontmatter-note">It isn't valid YAML, so here it is as written:</span>
+                  <pre class="entry-detail__raw">{{ frontmatter.raw }}</pre>
+                </template>
+                <span v-else>No frontmatter in this file.</span>
+              </template>
+              <template v-else>
+                <span
+                  v-if="frontmatterFailure"
+                  class="entry-detail__frontmatter-failure"
+                >Couldn't read it: {{ frontmatterFailure }}</span>
+                <button
+                  type="button"
+                  class="ghost btn-sm"
+                  @click="readFrontmatter('source')"
+                >
+                  Load from source
+                </button>
+                <span class="entry-detail__frontmatter-note">{{ loadHint }}</span>
+              </template>
+            </dd>
           </dl>
         </div>
 
@@ -365,6 +483,27 @@ const handoff = computed(() =>
   font-size: 0.85rem;
   opacity: 0.8;
 }
+.entry-detail__about {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.entry-detail__label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.6;
+}
+.entry-detail__differs {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border-left: 3px solid var(--status-attention-edge);
+  background: var(--status-attention-tint);
+  color: var(--status-attention-ink);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
 .entry-detail__desc {
   margin: 0;
   line-height: 1.5;
@@ -412,6 +551,40 @@ const handoff = computed(() =>
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem;
+  margin: 0;
+}
+.entry-detail__version .entry-detail__frontmatter {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.entry-detail__frontmatter-note {
+  opacity: 0.7;
+}
+.entry-detail__frontmatter-failure {
+  color: var(--status-danger-ink);
+}
+.entry-detail__fields,
+.entry-detail__raw {
+  align-self: stretch;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.entry-detail__fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.75rem;
+}
+.entry-detail__fields dt {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  opacity: 0.6;
+}
+.entry-detail__fields dd {
+  display: block;
   margin: 0;
 }
 .entry-detail__copies,

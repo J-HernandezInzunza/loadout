@@ -312,12 +312,20 @@ const PinResult = z.strictObject({
   installed: ApplyReport.nullable(),
 });
 
+const Frontmatter = z.strictObject({
+  from: z.enum(["installed", "source"]),
+  commit: z.string().nullable(),
+  raw: z.string().nullable(),
+  fields: z.array(z.strictObject({ key: z.string(), value: z.string() })).nullable(),
+});
+
 const CatalogRefresh = z.strictObject({ id: z.string(), outcome: z.enum(["cloned", "pulled", "cached", "skipped"]) });
 
 export const ops = {
   list: { input: z.strictObject({ ...catalogOption, checkRemote: z.boolean().exactOptional() }), output: z.array(EntryRecord) },
   search: { input: z.strictObject({ query: z.string(), ...catalogOption }), output: z.array(EntryRecord) },
   show: { input: z.strictObject({ name: z.string(), ...catalogOption }), output: EntryDetail },
+  frontmatter: { input: z.strictObject({ name: z.string(), ...catalogOption, from: Frontmatter.shape.from }), output: Frontmatter },
   catalogs: { input: z.strictObject({}), output: z.array(CatalogRow) },
   scan: { input: z.strictObject({}), output: ScanReport },
   refresh: { input: z.strictObject({}), output: z.array(CatalogRefresh) },

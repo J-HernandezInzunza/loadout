@@ -30,6 +30,7 @@ import { createConfigStore, type AccountInfo, type LoadedConfig } from "../confi
 import { applyImport, planImport, type ImportErr, type ImportPlan, type ImportReport } from "../config/import.ts";
 import { dependents, lookup, resolveDeps } from "../deps/deps.ts";
 import { doctor, recloneCatalog, type DoctorReport } from "../doctor/doctor.ts";
+import { readFrontmatter, type Frontmatter } from "../frontmatter/frontmatter.ts";
 import { createGitClient, type GitClient } from "../git/git.ts";
 import { createOperation, sweepTemp } from "../git/operation.ts";
 import type { Host } from "../host.ts";
@@ -113,6 +114,8 @@ export interface Library {
   /** W18: the list filtered by name or description, case-insensitively, as RES-04's candidates are. */
   search(query: string, opts?: { catalog?: string }): Promise<Result<EntryRecord[]>>;
   show(name: string, opts?: { catalog?: string }): Promise<Result<EntryDetail, ResolveErr>>;
+  /** The entry file's frontmatter, from the installed copy or fetched from the source; never installs. */
+  frontmatter(name: string, opts: { catalog?: string; from: Frontmatter["from"]; signal?: AbortSignal }): Promise<Result<Frontmatter, ResolveErr>>;
   catalogs(): Promise<Result<CatalogRow[]>>;
   /** What the install dirs hold, managed or not (architecture.md §4.4). */
   scan(): Promise<Result<ScanReport>>;
@@ -380,6 +383,15 @@ export function createLibrary(host: Host, opts: LibraryOptions = {}): Library {
         },
         [...resolved.warnings, ...deps.warnings, ...view.warnings],
       );
+    },
+
+    async frontmatter(name, o) {
+      const loaded = await store.loadConfig();
+      if (!loaded.ok) return loaded;
+      const reg = await loadRegistry(host, loaded.value.config);
+      const resolved = reg.resolve(name, o.catalog);
+      if (!resolved.ok) return resolved;
+      return readFrontmatter(ctx, resolved.value, o.from, { ...(o.signal && { signal: o.signal }) });
     },
 
     async catalogs() {

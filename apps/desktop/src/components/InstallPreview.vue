@@ -70,7 +70,11 @@ async function discard() {
   if (issued) await library.discardPlan(issued);
 }
 
+/** Counts previews started; a plan that lands after a newer one started, or after the page closed, is thrown away. */
+let latest = 0;
+
 async function preview() {
+  const issue = ++latest;
   await discard();
   loading.value = true;
   failure.value = null;
@@ -81,6 +85,11 @@ async function preview() {
   const planned = await activity.withActivity(`checking what installing ${props.name} would change…`, (signal) =>
     library.planInstall({ names: [props.name], ...(overriding.value && { catalog: source.value }), signal }),
   );
+  const superseded = issue !== latest;
+  if (superseded) {
+    if (planned.ok) await library.discardPlan(planned.value);
+    return;
+  }
   loading.value = false;
   if (planned.ok) plan.value = planned.value;
   else failure.value = planned.error.message;
@@ -135,15 +144,20 @@ function answer(dest: string, replace: boolean) {
   replacing.value = replace ? [...replacing.value, dest] : replacing.value.filter((d) => d !== dest);
 }
 
-watch(source, () => {
-  void discard();
-  report.value = null;
-  failure.value = null;
-  acknowledged.value = false;
-  if (!overriding.value) remember.value = false;
-});
+// Opening the page is the request to install, so the preview starts without a click, and again for another source.
+watch(
+  source,
+  () => {
+    if (!overriding.value) remember.value = false;
+    void preview();
+  },
+  { immediate: true },
+);
 
-onUnmounted(() => void discard());
+onUnmounted(() => {
+  latest++;
+  void discard();
+});
 </script>
 
 <template>
@@ -205,12 +219,12 @@ onUnmounted(() => void discard());
       </p>
 
       <button
+        v-if="plan || failure"
         type="button"
         class="ghost"
-        :disabled="loading"
         @click="preview()"
       >
-        {{ plan ? "Re-check" : "Preview install" }}
+        Re-check
       </button>
       <BusyIndicator
         v-if="loading"

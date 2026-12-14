@@ -79,6 +79,7 @@ export function createFakeLibrary(seed: Partial<FakeState> = {}, overrides: Part
       // A fresh object per call, as the real one reads config.json each time.
       return ok({ ...state.accounts });
     },
+    frontmatter: refused,
     planInstall: refused,
     applyInstall: refused,
     uninstall: refused,

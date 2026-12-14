@@ -1,4 +1,4 @@
-import type { EntryDetail as Detail, Library } from "@loadout/core";
+import type { EntryDetail as Detail, Frontmatter, Library } from "@loadout/core";
 import { catalogRow, entryRecord, installedRecord, receipt, seededState } from "@loadout/core/testing";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { flushPromises } from "@vue/test-utils";
@@ -42,13 +42,17 @@ const seed = () => {
   return { ...state, entries: [entryRecord({ name: "tidy", overriddenBy: "team" }), ...state.entries] };
 };
 
-async function mountDetail(shown: Detail | ((name: string, catalog?: string) => ReturnType<Library["show"]>) = detail(), stop = { name: "tidy", catalog: "team" }) {
+async function mountDetail(
+  shown: Detail | ((name: string, catalog?: string) => ReturnType<Library["show"]>) = detail(),
+  stop = { name: "tidy", catalog: "team" },
+  extra: Partial<Library> = {},
+) {
   const asked: [string, string | undefined][] = [];
   const show = typeof shown === "function" ? shown : async () => ok(shown);
   const mounted = mountView(EntryDetail, {
     seed: seed(),
     props: { stop, back: "Loadout" },
-    library: { show: async (name, o) => (asked.push([name, o?.catalog]), show(name, o?.catalog)) },
+    library: { show: async (name, o) => (asked.push([name, o?.catalog]), show(name, o?.catalog)), ...extra },
   });
   await useCatalogStore().reload();
   await flushPromises();
@@ -107,9 +111,8 @@ describe("UI-24: the source card", () => {
     expect(texts(wrapper, ".card p").slice(0, 2)).toEqual(["github · acme/skills", "skills/tidy/SKILL.md"]);
     expect(wrapper.findAll("h3")[0]!.text()).toBe("Source and version");
     const commit = detail().entry.receipt!.commit!;
-    expect(labels(wrapper, ".entry-detail__version")).toEqual([
-      `Version Follows main Updates Sync brings the newest commit on main. This machine Installed at ${commit.slice(0, 7)}`,
-    ]);
+    expect(texts(wrapper, ".entry-detail__version > dt")).toEqual(["Version", "Updates", "This machine", "Frontmatter"]);
+    expect(texts(wrapper, ".entry-detail__version > dd").slice(0, 3)).toEqual(["Follows main", "Sync brings the newest commit on main.", `Installed at ${commit.slice(0, 7)}`]);
   });
 
   it("says a source held at a commit stays there, and opens that commit on its host", async () => {
@@ -229,5 +232,84 @@ describe("App: an entry opened from the list", () => {
     await flushPromises();
     expect(wrapper.find(".page-title__heading").text()).toBe("lint");
     expect(wrapper.find(".view__head button").text()).toBe("← tidy");
+  });
+});
+
+describe("the frontmatter", () => {
+  const sha = "3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d";
+  const read = (extra: Partial<Frontmatter> = {}): Frontmatter => ({
+    from: "installed",
+    commit: sha,
+    raw: "name: tidy\ndescription: Tidies up",
+    fields: [
+      { key: "name", value: "tidy" },
+      { key: "description", value: "Tidies up" },
+      { key: "allowed-tools", value: "Read, Grep" },
+    ],
+    ...extra,
+  });
+  const notInstalled = () => detail({ entry: entryRecord({ name: "tidy", catalog: "team", description: "Tidies up" }), installs: [] });
+  const press = async (w: Wrapper, label: string) => {
+    await w.findAll("button").find((b) => b.text() === label)!.trigger("click");
+    await flushPromises();
+  };
+
+  it("reads the installed copy without asking, under the catalog's labelled description, and says when the two differ", async () => {
+    const asks: unknown[] = [];
+    const { wrapper } = await mountDetail(detail(), undefined, { frontmatter: async (name, o) => (asks.push([name, o.catalog, o.from]), ok(read())) });
+    expect(asks).toEqual([["tidy", "team", "installed"]]);
+    expect(labels(wrapper, ".entry-detail__about")).toEqual([`Catalog description ${detail().entry.description}`]);
+    expect(wrapper.find(".entry-detail__differs").text().replace(/\s+/g, " ")).toBe(
+      "The skill's own description differs from the catalog's. Claude reads the skill's: see Frontmatter below.",
+    );
+    expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the copy installed on this machine, at 3c4d5e6.");
+    expect(labels(wrapper, ".entry-detail__fields")).toEqual(["name tidy description Tidies up allowed-tools Read, Grep"]);
+    expect(wrapper.findAll("button").some((b) => b.text() === "Load from source")).toBe(false);
+  });
+
+  it("loads from the source only when asked, says nothing differs when the two agree, and offers again after a failure", async () => {
+    const asks: unknown[] = [];
+    let fails = true;
+    const { wrapper } = await mountDetail(notInstalled(), undefined, {
+      frontmatter: async (_name, o) => {
+        asks.push(o.from);
+        if (fails) return { ok: false, error: { code: "GIT_FAILED", message: "could not reach github.com" }, warnings: [] };
+        return ok(read({ from: "source", fields: [{ key: "description", value: "  Tidies\n up " }] }));
+      },
+    });
+    expect(asks).toEqual([]);
+    expect(labels(wrapper, ".entry-detail__frontmatter")).toEqual(["Load from source Reads SKILL.md from acme/skills. Nothing is installed."]);
+
+    await press(wrapper, "Load from source");
+    expect(wrapper.find(".entry-detail__frontmatter-failure").text()).toBe("Couldn't read it: could not reach github.com");
+
+    fails = false;
+    await press(wrapper, "Load from source");
+    expect(asks).toEqual(["source", "source"]);
+    expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the source, at 3c4d5e6.");
+    expect(wrapper.find(".entry-detail__differs").exists()).toBe(false);
+  });
+
+  it("says when the file has none, and shows a block that isn't a mapping as written", async () => {
+    const none = await mountDetail(detail(), undefined, { frontmatter: async () => ok(read({ commit: null, raw: null, fields: [] })) });
+    expect(labels(none.wrapper, ".entry-detail__frontmatter")).toEqual(["From the copy installed on this machine. No frontmatter in this file."]);
+
+    const odd = await mountDetail(detail(), undefined, { frontmatter: async () => ok(read({ raw: "name: [unclosed", fields: null })) });
+    expect(odd.wrapper.find(".entry-detail__raw").text()).toBe("name: [unclosed");
+    expect(odd.wrapper.find(".entry-detail__differs").exists()).toBe(false);
+  });
+
+  it("drops a read that lands after the page moved to another copy", async () => {
+    const pending: ((r: Frontmatter) => void)[] = [];
+    const { wrapper } = await mountDetail(detail(), undefined, {
+      frontmatter: () => new Promise((resolve) => pending.push((r) => resolve(ok(r)))),
+    });
+    await wrapper.setProps({ stop: { name: "tidy", catalog: "personal" } });
+    await flushPromises();
+    pending[1]!(read({ commit: "aaaaaaa1111" }));
+    await flushPromises();
+    pending[0]!(read({ commit: "bbbbbbb2222" }));
+    await flushPromises();
+    expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the copy installed on this machine, at aaaaaaa.");
   });
 });

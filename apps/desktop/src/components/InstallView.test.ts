@@ -86,29 +86,75 @@ describe("UI-32: the source picker", () => {
     const { wrapper, calls } = await mountInstall([[item("tidy")]], {}, two);
     expect(wrapper.findAll(".install-preview__source option").map((o) => o.text())).toEqual(["personal", "team · default, pinned"]);
     await wrapper.find(".install-preview__source").setValue("personal");
+    await flushPromises();
     expect(wrapper.find(".install-preview__remember").text()).toContain("Always use personal for tidy.");
-    await press(wrapper, "Preview install");
-    expect(calls).toEqual([["planInstall", ["tidy"], "personal"]]);
+    expect(calls).toEqual([["planInstall", ["tidy"], undefined], ["discardPlan"], ["planInstall", ["tidy"], "personal"]]);
   });
 
   it("pins before installing when asked to remember, and a refused pin writes nothing", async () => {
+    const choosePersonal = async (w: Wrapper) => {
+      await w.find(".install-preview__source").setValue("personal");
+      await flushPromises();
+      await w.find(".install-preview__remember input").setValue(true);
+      await w.find(".install-preview__go").trigger("click");
+      await flushPromises();
+    };
+    const previewed = ["planInstall", "discardPlan", "planInstall"];
+
     const refused = await mountInstall([[item("tidy")]], { planPin: async () => ({ ok: false, error: { code: "REFUSED", message: "no" }, warnings: [] }) }, two);
-    await refused.wrapper.find(".install-preview__source").setValue("personal");
-    await refused.wrapper.find(".install-preview__remember input").setValue(true);
-    await press(refused.wrapper, "Preview install");
-    await refused.wrapper.find(".install-preview__go").trigger("click");
-    await flushPromises();
-    expect(refused.calls.map((c) => c[0])).toEqual(["planInstall"]);
+    await choosePersonal(refused.wrapper);
+    expect(refused.calls.map((c) => c[0])).toEqual(previewed);
     expect(refused.wrapper.find(".status-banner--error pre").text()).toBe("no");
 
     const pinned = await mountInstall([[item("tidy")]], {}, two);
-    await pinned.wrapper.find(".install-preview__source").setValue("personal");
-    await pinned.wrapper.find(".install-preview__remember input").setValue(true);
-    await press(pinned.wrapper, "Preview install");
-    await pinned.wrapper.find(".install-preview__go").trigger("click");
+    await choosePersonal(pinned.wrapper);
+    expect(pinned.calls.map((c) => c[0])).toEqual([...previewed, "planPin", "applyPin", "applyInstall"]);
+    expect(pinned.calls[4]).toEqual(["applyPin", "personal", false]);
+  });
+});
+
+describe("the preview starts itself", () => {
+  /** planInstall answers only when the test resolves it, so previews can overlap. */
+  function mountHeld(entries = two) {
+    const pending: ((items: PlanItem[]) => void)[] = [];
+    const discarded: string[] = [];
+    const mounted = mountInstall([], {
+      planInstall: () =>
+        new Promise((resolve) => pending.push((items) => resolve(ok({ items, opDir: `/tmp/op${pending.length}`, fingerprint: "f" } as never)))),
+      discardPlan: async (plan) => (discarded.push(plan.items[0]!.catalog), ok(undefined)),
+    }, entries);
+    return { mounted, pending, discarded };
+  }
+
+  it("opens on the preview, with Install ready and nothing to press first", async () => {
+    const { wrapper, calls } = await mountInstall([[item("tidy")]]);
+    expect(calls).toEqual([["planInstall", ["tidy"], undefined]]);
+    expect(go(wrapper).text()).toBe("Install");
+    const labels = wrapper.findAll(".install-preview button").map((b) => b.text());
+    expect(labels).toEqual(["Re-check", "View changes", "Install"]);
+  });
+
+  it("drops a preview another source overtook, showing only the newer one", async () => {
+    const { mounted, pending, discarded } = mountHeld();
+    const { wrapper } = await mounted;
+    await wrapper.find(".install-preview__source").setValue("personal");
     await flushPromises();
-    expect(pinned.calls.map((c) => c[0])).toEqual(["planInstall", "planPin", "applyPin", "applyInstall"]);
-    expect(pinned.calls[2]).toEqual(["applyPin", "personal", false]);
+    pending[1]!([item("tidy", { catalog: "personal" })]);
+    await flushPromises();
+    pending[0]!([item("tidy", { catalog: "team" })]);
+    await flushPromises();
+    expect(discarded).toEqual(["team"]);
+    expect(wrapper.find(".busy").exists()).toBe(false);
+    expect(go(wrapper).exists()).toBe(true);
+  });
+
+  it("discards a preview that lands after the page closed", async () => {
+    const { mounted, pending, discarded } = mountHeld([entryRecord({ name: "tidy", catalog: "team" })]);
+    const { wrapper } = await mounted;
+    wrapper.unmount();
+    pending[0]!([item("tidy")]);
+    await flushPromises();
+    expect(discarded).toEqual(["team"]);
   });
 });
 
@@ -120,7 +166,6 @@ describe("UI-34: the preview", () => {
         item("tidy", { state: "drifted", preview: files({ modified: ["SKILL.md", "notes.md"], added: ["new.md"], removed: ["old.md"], editedLocally: ["SKILL.md"] }) }),
       ],
     ]);
-    await press(wrapper, "Preview install");
     const heads = wrapper.findAll(".install-preview__item-head").map((h) => h.findAll(":scope > *").map((c) => c.text()));
     expect(heads).toEqual([
       ["lint", "dependency", "new", "View changes"],
@@ -140,13 +185,11 @@ describe("UI-34: the preview", () => {
         item("tidy", { state: "installed", ref: { kind: "branch", name: "main" }, installedCommit: "3c4d5e6aaaa", fetched: { commit: "7a8b9c0bbbb" } as NonNullable<PlanItem["fetched"]> }),
       ],
     ]);
-    await press(wrapper, "Preview install");
     expect(wrapper.findAll(".install-preview__version").map((v) => v.text())).toEqual(["held at commit fe3b143", "follows main · 3c4d5e6 → 7a8b9c0"]);
   });
 
   it("falls back to the destinations when the source can't be fetched", async () => {
     const { wrapper } = await mountInstall([[item("tidy", { state: "installed", preview: { kind: "destination-only" } })]]);
-    await press(wrapper, "Preview install");
     expect(wrapper.text()).toContain("Couldn't fetch the source, so only the destinations are shown");
     expect(wrapper.find(".status-chip--installed").text()).toBe("already installed");
     expect(wrapper.find(".install-preview__files").exists()).toBe(false);
@@ -168,7 +211,6 @@ describe("content Loadout didn't install (Q8 A)", () => {
   it("offers the catalog's copy in its place only where Loadout didn't install, and blocks Install until then", async () => {
     const { mounted } = mountWithOverwrite();
     const { wrapper } = await mounted;
-    await press(wrapper, "Preview install");
     expect(wrapper.findAll(".install-preview__item")[1]!.text()).toContain("This holds a copy Loadout didn't install, so Loadout leaves it alone unless you replace it.");
     expect(replaceOffers(wrapper)).toEqual([false, true]);
     expect(go(wrapper).attributes("disabled")).toBeDefined();
@@ -177,7 +219,6 @@ describe("content Loadout didn't install (Q8 A)", () => {
   it("asks first, and installs over it only after Replace it, naming that destination alone", async () => {
     const { mounted, overwrites } = mountWithOverwrite();
     const { wrapper, calls } = await mounted;
-    await press(wrapper, "Preview install");
     await press(wrapper, "Replace with the catalog's copy");
     expect(wrapper.find(".install-preview__consent").text()).toContain("This deletes what is at /Users/dev/.claude/skills/tidy, which Loadout didn't install");
     expect(go(wrapper).attributes("disabled")).toBeDefined();
@@ -194,7 +235,6 @@ describe("content Loadout didn't install (Q8 A)", () => {
   it("Keep it, asked or after agreeing, leaves the copy alone and Install blocked", async () => {
     const { mounted } = mountWithOverwrite();
     const { wrapper } = await mounted;
-    await press(wrapper, "Preview install");
     await press(wrapper, "Replace with the catalog's copy");
     await press(wrapper, "Keep it");
     expect(replaceOffers(wrapper)).toEqual([false, true]);
@@ -207,7 +247,6 @@ describe("content Loadout didn't install (Q8 A)", () => {
   it("forgets the agreement when it previews again", async () => {
     const { mounted } = mountWithOverwrite();
     const { wrapper } = await mounted;
-    await press(wrapper, "Preview install");
     await press(wrapper, "Replace with the catalog's copy");
     await press(wrapper, "Replace it");
     await press(wrapper, "Re-check");
@@ -219,7 +258,6 @@ describe("content Loadout didn't install (Q8 A)", () => {
 describe("UI-35: the drift gate", () => {
   it("keeps Install disabled until overwriting the edited copies is acknowledged, dependencies included", async () => {
     const { wrapper } = await mountInstall([[item("lint", { requiredBy: ["tidy"], state: "drifted" }), item("tidy", { state: "installed" })]]);
-    await press(wrapper, "Preview install");
     expect(wrapper.find(".install-preview__ack").text()).toBe("Overwrite 1 locally edited copy, discarding those edits.");
     expect(go(wrapper).attributes("disabled")).toBeDefined();
     await wrapper.find(".install-preview__ack input").setValue(true);
@@ -228,7 +266,6 @@ describe("UI-35: the drift gate", () => {
 
   it("doesn't gate a copy Loadout installed and nobody edited", async () => {
     const { wrapper } = await mountInstall([[item("tidy", { state: "installed" })]]);
-    await press(wrapper, "Preview install");
     expect(wrapper.find(".install-preview__ack").exists()).toBe(false);
     expect(go(wrapper).attributes("disabled")).toBeUndefined();
   });
@@ -237,18 +274,15 @@ describe("UI-35: the drift gate", () => {
 describe("UI-36: installing", () => {
   it("says Install, or Reinstall when every destination is already there, with the caution for clean copies", async () => {
     const fresh = await mountInstall([[item("tidy")]]);
-    await press(fresh.wrapper, "Preview install");
     expect(go(fresh.wrapper).text()).toBe("Install");
 
     const again = await mountInstall([[item("tidy", { state: "installed" })]]);
-    await press(again.wrapper, "Preview install");
     expect(go(again.wrapper).text()).toBe("Reinstall");
     expect(again.wrapper.find(".install-preview__caution").text()).toBe("Every copy already matches its source, so this only changes anything if the source has moved on since.");
   });
 
   it("reports what it installed, item by item, with the files that changed", async () => {
     const { wrapper } = await mountInstall([[item("lint", { requiredBy: ["tidy"] }), item("tidy", { state: "installed", preview: files({ modified: ["SKILL.md"], added: ["a.md", "b.md"] }) })]]);
-    await press(wrapper, "Preview install");
     await go(wrapper).trigger("click");
     await flushPromises();
     expect(wrapper.find(".install-preview__done").text()).toBe("Installed 2 items.");
@@ -261,7 +295,6 @@ describe("UI-36: installing", () => {
     const views = useViewStore();
     views.trail.push({ name: "lint", catalog: "team" }, { name: "tidy", catalog: "team" });
     views.installFor = "tidy";
-    await press(wrapper, "Preview install");
     await go(wrapper).trigger("click");
     await flushPromises();
     expect(go(wrapper).text()).toBe("Done");
@@ -274,7 +307,6 @@ describe("UI-36: installing", () => {
     const { wrapper, calls } = await mountInstall([[item("tidy")]], {
       applyInstall: async () => (applies++ === 0 ? { ok: false, error: { code: "STALE_PLAN", message: "changed" }, warnings: [] } : ok({ installed: [], stopped: null, aborted: false })),
     });
-    await press(wrapper, "Preview install");
     await go(wrapper).trigger("click");
     await flushPromises();
     expect(calls.filter((c) => c[0] === "planInstall")).toHaveLength(2);
@@ -284,7 +316,6 @@ describe("UI-36: installing", () => {
 
   it("says where it stopped, keeping what installed before it", async () => {
     const { wrapper } = await mountInstall([[item("tidy")]], { applyInstall: async () => ok({ installed: [], stopped: { name: "tidy", reason: "disk full" }, aborted: false }) });
-    await press(wrapper, "Preview install");
     await go(wrapper).trigger("click");
     await flushPromises();
     expect(wrapper.find(".status-banner--error").text()).toContain("Stopped at tidy; what installed before it stays installed.");
@@ -292,7 +323,6 @@ describe("UI-36: installing", () => {
 
   it("discards an unapplied plan when the page closes", async () => {
     const { wrapper, calls } = await mountInstall([[item("tidy")]]);
-    await press(wrapper, "Preview install");
     wrapper.unmount();
     await flushPromises();
     expect(calls.at(-1)).toEqual(["discardPlan"]);
@@ -314,7 +344,6 @@ describe("an item's changes", () => {
     const { wrapper } = await mountInstall([[tidy, item("lint", { status: "unreachable", preview: { kind: "destination-only" } })]], {
       diffPlanItem: async (_plan, dest) => (asked.push(dest), ok([{ file: "SKILL.md", change: "modified" as const, diff: "@@ -1 +1 @@\n-hand-made\n+catalog\n" }])),
     });
-    await press(wrapper, "Preview install");
     expect(wrapper.findAll(".install-preview__view")).toHaveLength(1);
 
     await press(wrapper, "View changes");
