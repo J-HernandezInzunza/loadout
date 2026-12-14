@@ -123,8 +123,7 @@ const isHeld = computed(() => props.entry.ref?.kind === "commit");
       v-if="!copies.length"
       class="copies__none"
     >
-      Not installed anywhere yet. Installing puts a copy in your Claude directory; the catalog entry above
-      is only a pointer to where it comes from.
+      Not installed.
     </p>
 
     <ul

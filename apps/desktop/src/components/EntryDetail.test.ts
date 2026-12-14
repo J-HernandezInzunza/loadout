@@ -163,7 +163,7 @@ describe("UI-25: On this machine", () => {
   it("says so when nothing is installed", async () => {
     const { wrapper } = await mountDetail(detail({ entry: entryRecord({ name: "tidy", catalog: "team" }), installs: [] }));
     expect(wrapper.find(".copies__heading").text()).toBe("On this machine (0)");
-    expect(wrapper.find(".copies__none").text()).toContain("Not installed anywhere yet.");
+    expect(wrapper.find(".copies__none").text()).toBe("Not installed.");
   });
 });
 
@@ -254,27 +254,24 @@ describe("the frontmatter", () => {
     await flushPromises();
   };
 
-  it("reads the installed copy without asking, under the catalog's labelled description, and says when the two differ", async () => {
+  it("reads the installed copy without asking, under the catalog's labelled description", async () => {
     const asks: unknown[] = [];
     const { wrapper } = await mountDetail(detail(), undefined, { frontmatter: async (name, o) => (asks.push([name, o.catalog, o.from]), ok(read())) });
     expect(asks).toEqual([["tidy", "team", "installed"]]);
     expect(labels(wrapper, ".entry-detail__about")).toEqual([`Catalog description ${detail().entry.description}`]);
-    expect(wrapper.find(".entry-detail__differs").text().replace(/\s+/g, " ")).toBe(
-      "The skill's own description differs from the catalog's. Claude reads the skill's: see Frontmatter below.",
-    );
     expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the copy installed on this machine, at 3c4d5e6.");
     expect(labels(wrapper, ".entry-detail__fields")).toEqual(["name tidy description Tidies up allowed-tools Read, Grep"]);
     expect(wrapper.findAll("button").some((b) => b.text() === "Load from source")).toBe(false);
   });
 
-  it("loads from the source only when asked, says nothing differs when the two agree, and offers again after a failure", async () => {
+  it("loads from the source only when asked, and offers again after a failure", async () => {
     const asks: unknown[] = [];
     let fails = true;
     const { wrapper } = await mountDetail(notInstalled(), undefined, {
       frontmatter: async (_name, o) => {
         asks.push(o.from);
         if (fails) return { ok: false, error: { code: "GIT_FAILED", message: "could not reach github.com" }, warnings: [] };
-        return ok(read({ from: "source", fields: [{ key: "description", value: "  Tidies\n up " }] }));
+        return ok(read({ from: "source" }));
       },
     });
     expect(asks).toEqual([]);
@@ -287,7 +284,6 @@ describe("the frontmatter", () => {
     await press(wrapper, "Load from source");
     expect(asks).toEqual(["source", "source"]);
     expect(wrapper.find(".entry-detail__frontmatter-note").text()).toBe("From the source, at 3c4d5e6.");
-    expect(wrapper.find(".entry-detail__differs").exists()).toBe(false);
   });
 
   it("says when the file has none, and shows a block that isn't a mapping as written", async () => {
@@ -296,7 +292,6 @@ describe("the frontmatter", () => {
 
     const odd = await mountDetail(detail(), undefined, { frontmatter: async () => ok(read({ raw: "name: [unclosed", fields: null })) });
     expect(odd.wrapper.find(".entry-detail__raw").text()).toBe("name: [unclosed");
-    expect(odd.wrapper.find(".entry-detail__differs").exists()).toBe(false);
   });
 
   it("drops a read that lands after the page moved to another copy", async () => {

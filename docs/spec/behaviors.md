@@ -1859,7 +1859,7 @@ Tags: app/mvp/free
   when the receipt's catalog differs; per row "Send edits back" and "Remove", one panel open at a
   time. Empty: "Not installed anywhere yet. …". Source: `components/InstalledCopies.vue:37-125`,
   `catalog.ts:638-647`; specs `InstalledCopies.spec.ts`. Rebuild: each row also has "Reveal in Finder";
-  "Send edits back" shows only for a drifted copy or one without a receipt; the actions open in a modal, not a panel under the row.
+  "Send edits back" shows only for a drifted copy or one without a receipt; the actions open in a modal, not a panel under the row; empty, it says "Not installed.".
 - **UI-26** Per-copy uninstall is two-step: "Delete the {scope} copy of {name}?" + dest + dependents
   that will be left incomplete + "The catalog entry is untouched…"; Delete sends `force:false`; a
   refusal becomes a **second** confirmation ("The tool has no install receipt for this path…"; "Leave

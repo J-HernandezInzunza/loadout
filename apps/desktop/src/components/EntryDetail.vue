@@ -132,15 +132,6 @@ const sourcePath = computed(() => {
   return source && source.kind !== "unknown" && source.kind !== "local" ? source.filePath : null;
 });
 
-const frontmatterDescription = computed(() => frontmatter.value?.fields?.find((f) => f.key === "description")?.value ?? null);
-
-const descriptionsDiffer = computed(() => {
-  const own = frontmatterDescription.value;
-  if (own === null || !detail.value) return false;
-  const squash = (text: string) => text.replace(/\s+/g, " ").trim();
-  return squash(own) !== squash(detail.value.entry.description);
-});
-
 /** What the frontmatter row shows once read: the fields, the text as written when it isn't a mapping, or none. */
 const frontmatterShape = computed(() => {
   const read = frontmatter.value;
@@ -229,13 +220,6 @@ const handoff = computed(() =>
             {{ detail.entry.description }}
           </p>
         </div>
-        <p
-          v-if="descriptionsDiffer"
-          class="entry-detail__differs"
-        >
-          The {{ detail.entry.type }}'s own description differs from the catalog's. Claude reads the {{ detail.entry.type }}'s: see
-          Frontmatter below.
-        </p>
         <p
           v-if="detail.entry.disabled"
           class="entry-detail__timing"
@@ -493,16 +477,6 @@ const handoff = computed(() =>
   text-transform: uppercase;
   letter-spacing: 0.05em;
   opacity: 0.6;
-}
-.entry-detail__differs {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  border-left: 3px solid var(--status-attention-edge);
-  background: var(--status-attention-tint);
-  color: var(--status-attention-ink);
-  font-size: 0.82rem;
-  line-height: 1.5;
 }
 .entry-detail__desc {
   margin: 0;
