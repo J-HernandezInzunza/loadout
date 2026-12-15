@@ -7,6 +7,7 @@ import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
 import { planItemVersion, versionLine } from "../version.ts";
+import BusyButton from "./BusyButton.vue";
 import BusyIndicator from "./BusyIndicator.vue";
 import PageHeader from "./PageHeader.vue";
 import PlanItemDiff from "./PlanItemDiff.vue";
@@ -39,7 +40,7 @@ const loadoutItems = computed(() => loadoutPlans.value.flatMap((l) => l.items));
 /** Force re-fetch lists every copy; those whose files match their source count as up to date, not as updates. */
 const unchanged = computed(() => [...toUpdate.value, ...loadoutItems.value].filter(isUnchanged));
 const drifted = computed(() => (plan.value ? discardsEdits(plan.value) : []));
-/** Sync is writing: the plan stays on screen with its busy state beside the button, as an install does. */
+/** Sync is writing: the plan stays on screen and the Sync button says so, as an install's does. */
 const applying = ref(false);
 const canApply = computed(
   () => !applying.value && [...toUpdate.value, ...loadoutItems.value].some((i) => i.status === "ready") && (!drifted.value.length || acknowledged.value),
@@ -344,19 +345,15 @@ onUnmounted(() => void discard());
             />
             Overwrite {{ drifted.length }} locally edited {{ plural(drifted.length, "copy", "copies") }}, discarding those edits.
           </label>
-          <BusyIndicator
-            v-if="applying"
-            inline
-            label="Fetching and writing files…"
-          />
-          <button
-            type="button"
+          <BusyButton
             class="sync__go"
+            :busy="applying"
+            busy-label="Syncing…"
             :disabled="!canApply"
             @click="apply()"
           >
             Sync {{ pendingItems.length }} {{ plural(pendingItems.length, "entry", "entries") }}
-          </button>
+          </BusyButton>
         </div>
       </template>
 

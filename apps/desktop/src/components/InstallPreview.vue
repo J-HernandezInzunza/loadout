@@ -8,6 +8,7 @@ import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
 import { planItemVersion } from "../version.ts";
+import BusyButton from "./BusyButton.vue";
 import BusyIndicator from "./BusyIndicator.vue";
 import PlanItemDiff from "./PlanItemDiff.vue";
 import StatusBanner from "./StatusBanner.vue";
@@ -474,20 +475,16 @@ onUnmounted(() => {
           edits.
         </label>
         <div class="install-preview__actions">
-          <button
-            type="button"
+          <BusyButton
             class="install-preview__go"
+            :busy="installing"
+            busy-label="Installing…"
             :disabled="!canInstall"
             @click="install()"
           >
             {{ action.label }} {{ name }}
-          </button>
+          </BusyButton>
         </div>
-        <BusyIndicator
-          v-if="installing"
-          inline
-          label="Fetching and writing files…"
-        />
       </template>
 
       <template v-if="report">
