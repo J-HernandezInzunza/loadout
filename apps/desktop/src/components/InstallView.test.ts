@@ -216,7 +216,7 @@ describe("a check that answers at once", () => {
     expect(go(wrapper).text()).toBe("Install tidy");
   });
 
-  it("holds an install that finishes at once in its installing state, then shows what it installed", async () => {
+  it("holds an install that finishes at once in its installing state, shown in the button, then shows what it installed", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const { wrapper } = mountView(InstallView, {
       seed: { ...seededState(), entries: [entryRecord({ name: "tidy", catalog: "team" })] },
@@ -231,7 +231,8 @@ describe("a check that answers at once", () => {
     await flushPromises();
     await go(wrapper).trigger("click");
     await flushPromises();
-    expect([wrapper.find(".busy").text(), go(wrapper).attributes("disabled")]).toEqual(["Fetching and writing files…", ""]);
+    expect([go(wrapper).attributes("aria-busy"), go(wrapper).attributes("aria-label"), go(wrapper).attributes("disabled")]).toEqual(["true", "Installing…", ""]);
+    expect(wrapper.find(".busy").exists()).toBe(false);
     expect(wrapper.find(".install-preview__done").exists()).toBe(false);
 
     await vi.advanceTimersByTimeAsync(READABLE_MS);
