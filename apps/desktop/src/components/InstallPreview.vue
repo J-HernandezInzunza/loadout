@@ -3,7 +3,7 @@ import { discardsEdits, parseRepoLink, type Library, type PlanItem } from "@load
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { describeAmounts, describeDestState, describeInstallAction, destTone, hasDiff, replacedCatalog, summarizeChanges } from "../catalog.ts";
-import { useLibrary } from "../services.ts";
+import { useLibrary, useReadablePace } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
@@ -26,6 +26,7 @@ const props = defineProps<{
 }>();
 
 const library = useLibrary();
+const pace = useReadablePace();
 const activity = useActivityStore();
 const catalog = useCatalogStore();
 const views = useViewStore();
@@ -139,7 +140,7 @@ async function preview() {
   replacing.value = [];
   asking.value = null;
   const planned = await activity.withActivity(`checking what installing ${props.name} would change…`, (signal) =>
-    library.planInstall({ names: [props.name], ...(overriding.value && { catalog: source.value }), signal }),
+    pace(library.planInstall({ names: [props.name], ...(overriding.value && { catalog: source.value }), signal })),
   );
   const superseded = issue !== latest;
   if (superseded) {
@@ -171,7 +172,7 @@ async function install() {
       remember.value = false;
     }
     const overwrite = replacing.value.length ? { overwrite: { unmanaged: replacing.value } } : {};
-    const applied = await activity.withActivity(`installing ${props.name}…`, (signal) => library.applyInstall(issued, { signal, ...overwrite }));
+    const applied = await activity.withActivity(`installing ${props.name}…`, (signal) => pace(library.applyInstall(issued, { signal, ...overwrite })));
     if (!applied.ok && applied.error.code === "STALE_PLAN") {
       notice.value = "Something changed since the preview, so here is a fresh one.";
       await preview();
@@ -336,7 +337,7 @@ onUnmounted(() => {
             Re-check
           </button>
         </div>
-        <ul class="install-preview__plan fade-in">
+        <ul class="install-preview__plan">
           <li
             v-for="item in items"
             :key="item.dest"
@@ -503,10 +504,10 @@ onUnmounted(() => {
         >
           Cancelled; what installed before that stays installed.
         </StatusBanner>
-        <p class="install-preview__done fade-in">
+        <p class="install-preview__done">
           Installed {{ report.installed.length }} {{ report.installed.length === 1 ? "item" : "items" }}.
         </p>
-        <ul class="install-preview__plan fade-in">
+        <ul class="install-preview__plan">
           <li
             v-for="item in report.installed"
             :key="item.dest"

@@ -2,7 +2,7 @@
 import { discardsEdits, type Library, type PlanItem } from "@loadout/core";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { describeAmounts, describeSyncState, hasDiff, isUnchanged, listNames, summarizeChanges, syncTone } from "../catalog.ts";
-import { useLibrary } from "../services.ts";
+import { useLibrary, useReadablePace } from "../services.ts";
 import { useActivityStore } from "../stores/activity.ts";
 import { useCatalogStore } from "../stores/catalog.ts";
 import { useViewStore } from "../stores/views.ts";
@@ -19,6 +19,7 @@ type Plan = Parameters<Library["applySync"]>[0];
 type Report = Extract<Awaited<ReturnType<Library["applySync"]>>, { ok: true }>["value"];
 
 const library = useLibrary();
+const pace = useReadablePace();
 const activity = useActivityStore();
 const catalog = useCatalogStore();
 const views = useViewStore();
@@ -38,7 +39,11 @@ const loadoutItems = computed(() => loadoutPlans.value.flatMap((l) => l.items));
 /** Force re-fetch lists every copy; those whose files match their source count as up to date, not as updates. */
 const unchanged = computed(() => [...toUpdate.value, ...loadoutItems.value].filter(isUnchanged));
 const drifted = computed(() => (plan.value ? discardsEdits(plan.value) : []));
-const canApply = computed(() => [...toUpdate.value, ...loadoutItems.value].some((i) => i.status === "ready") && (!drifted.value.length || acknowledged.value));
+/** Sync is writing: the plan stays on screen with its busy state beside the button, as an install does. */
+const applying = ref(false);
+const canApply = computed(
+  () => !applying.value && [...toUpdate.value, ...loadoutItems.value].some((i) => i.status === "ready") && (!drifted.value.length || acknowledged.value),
+);
 type Synced = Report["synced"][number];
 const touched = (i: Synced) => summarizeChanges(i.preview) !== "no changes";
 /** each loadout whose members changed or failed; a member re-fetched with no changes is up to date, as at the top */
@@ -113,7 +118,7 @@ async function check(force = false) {
   failure.value = null;
   acknowledged.value = false;
   loading.value = true;
-  const planned = await activity.withActivity("checking every installed entry against its source…", (signal) => library.planSync({ force, signal }));
+  const planned = await activity.withActivity("checking every installed entry against its source…", (signal) => pace(library.planSync({ force, signal })));
   loading.value = false;
   if (planned.ok) plan.value = planned.value;
   else failure.value = planned.error.message;
@@ -123,9 +128,9 @@ async function apply() {
   const issued = plan.value;
   if (!issued) return;
   overwrote.value = drifted.value.map((i) => i.name);
-  loading.value = true;
-  const applied = await activity.withActivity("syncing installed entries…", (signal) => library.applySync(issued, { signal }));
-  loading.value = false;
+  applying.value = true;
+  const applied = await activity.withActivity("syncing installed entries…", (signal) => pace(library.applySync(issued, { signal })));
+  applying.value = false;
   plan.value = null;
   if (!applied.ok) {
     failure.value = applied.error.message;
@@ -227,7 +232,7 @@ onUnmounted(() => void discard());
           >
             {{ group.title }} · {{ group.items.length }}
           </h4>
-          <ul class="sync__list fade-in">
+          <ul class="sync__list">
             <li
               v-for="item in group.items"
               :key="item.dest"
@@ -339,6 +344,11 @@ onUnmounted(() => void discard());
             />
             Overwrite {{ drifted.length }} locally edited {{ plural(drifted.length, "copy", "copies") }}, discarding those edits.
           </label>
+          <BusyIndicator
+            v-if="applying"
+            inline
+            label="Fetching and writing files…"
+          />
           <button
             type="button"
             class="sync__go"
@@ -388,7 +398,7 @@ onUnmounted(() => void discard());
           <h4 class="sync__section">
             Failed · {{ report.failed.length }}
           </h4>
-          <ul class="sync__list fade-in">
+          <ul class="sync__list">
             <li
               v-for="item in report.failed"
               :key="item.name"
@@ -410,7 +420,7 @@ onUnmounted(() => void discard());
             The record was kept and nothing was deleted. Install one of these again to put a copy back, or uninstall it
             to drop the record.
           </p>
-          <ul class="sync__list fade-in">
+          <ul class="sync__list">
             <li
               v-for="item in report.missing"
               :key="item.dest"
@@ -432,7 +442,7 @@ onUnmounted(() => void discard());
           <h4 class="sync__section">
             What changed
           </h4>
-          <ul class="sync__list fade-in">
+          <ul class="sync__list">
             <li
               v-for="item in syncedChanged"
               :key="item.dest"
@@ -480,7 +490,7 @@ onUnmounted(() => void discard());
           <h4 class="sync__section">
             Loadout {{ l.name }} · {{ l.synced.length }} synced
           </h4>
-          <ul class="sync__list fade-in">
+          <ul class="sync__list">
             <li
               v-for="item in l.failed"
               :key="`${item.type}:${item.name}`"
@@ -509,7 +519,7 @@ onUnmounted(() => void discard());
           <h4 class="sync__section">
             Also installed · {{ report.dependencies.length }}
           </h4>
-          <ul class="sync__list fade-in">
+          <ul class="sync__list">
             <li
               v-for="item in report.dependencies"
               :key="`${item.type}:${item.name}`"
@@ -541,7 +551,7 @@ onUnmounted(() => void discard());
         </template>
         <details
           v-if="unchangedEntries.length"
-          class="sync__folded fade-in"
+          class="sync__folded"
         >
           <summary class="sync__folded-summary">
             {{ unchangedEntries.length }} unchanged

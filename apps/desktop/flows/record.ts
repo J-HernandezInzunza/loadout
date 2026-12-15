@@ -33,11 +33,14 @@ function buildRecorder(): void {
 
 /** The ProRes capture onto the wallpaper, at the capture's scale, then down to the canvas size. */
 function composite(mov: string, mp4: string): void {
-  const [w] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=width", "-of", "csv=p=0", mov], { encoding: "utf8" }).trim().split(",").map(Number);
-  const s = w! / appWindow.width;
+  const probed = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", mov], { encoding: "utf8" });
+  const [ww, wh] = probed.trim().split(",").map(Number) as [number, number];
+  // The window can open a little smaller than configured (1080 wide for 1100), so the mask takes the capture's own
+  // size, and the scale comes from the side that kept its configured length.
+  const s = Math.max(ww / appWindow.width, wh / appWindow.height);
   const px = (n: number) => Math.round(n * s);
-  const [cw, ch, ww, wh] = [px(canvas.width), px(canvas.height), px(appWindow.width), px(appWindow.height)];
-  const [x, y, r, pad] = [px((canvas.width - appWindow.width) / 2), px((canvas.height - appWindow.height) / 2), px(10), px(100)];
+  const [cw, ch] = [px(canvas.width), px(canvas.height)];
+  const [x, y, r, pad] = [Math.round((cw - ww) / 2), Math.round((ch - wh) / 2), px(10), px(100)];
   const graph = [
     // A rounded-rectangle mask: whatever showed behind the window's corners goes.
     `color=black:s=${ww}x${wh}:d=1,format=gray,geq=lum='255*lte(pow(X-clip(X\\,${r}\\,${ww - r})\\,2)+pow(Y-clip(Y\\,${r}\\,${wh - r})\\,2)\\,${r * r})',loop=-1:1:0[mask]`,

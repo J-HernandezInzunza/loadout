@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { chapter, pointAt, settle } from "./recording.ts";
+import { chapter, linger, pointAt, read, settle } from "./recording.ts";
 
 const newLine = "Put breaking changes first, under their own heading.";
 
@@ -21,6 +21,7 @@ describe("sync installed entries", () => {
     await waiting.waitForExist({ timeout: 15_000, timeoutMsg: "release-notes isn't listed to update" });
     expect(readFileSync(copy, "utf8")).not.toContain(newLine);
 
+    await linger(read.glance);
     await chapter(b, "See what syncing changes", "code-review's local edit is a line it would remove");
     const view = await b.$('//li[contains(@class, "sync__item")][.//span[normalize-space(.)="code-review"]]//button[normalize-space(.)="View changes"]');
     await view.waitForClickable({ timeout: 15_000, timeoutMsg: "code-review has no View changes button" });
@@ -29,8 +30,9 @@ describe("sync installed entries", () => {
     await settle();
     const removed = await b.$('//span[contains(@class, "diff-file__line--del")][contains(., "End with a one-line verdict")]');
     await removed.waitForExist({ timeout: 15_000, timeoutMsg: "the diff doesn't show code-review's edit as removed" });
-    await settle();
+    await linger(read.review);
     await press(b, "Close");
+    await linger(read.peek);
 
     await chapter(b, "Sync", "The installed copy catches up with its source");
     // A checkbox, which press can't reach: code-review's local edits are what Sync would discard.
