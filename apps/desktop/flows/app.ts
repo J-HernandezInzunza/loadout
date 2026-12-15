@@ -53,7 +53,7 @@ const exited = (app: ChildProcess) => app.exitCode !== null || app.signalCode !=
  * Starts the app on a profile and opens a WebDriver session on it. Should any step fail, the app is stopped
  * before the error is thrown: left running, it would make every later flow refuse to start.
  */
-export async function openApp(dir: string): Promise<RunningApp> {
+export async function openApp(dir: string, before?: (browser: Browser) => Promise<unknown>): Promise<RunningApp> {
   refuseIfRunning();
   const app = startApp(dir, "ignore");
   let browser: Browser | undefined;
@@ -69,6 +69,7 @@ export async function openApp(dir: string): Promise<RunningApp> {
     // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; a
     // recording keeps it, with the window in front.
     if (!recording) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
+    await before?.(session);
     // In record mode (npm run record), the recorder films from here until close.
     stopRecording = await startRecording(session, app.pid!, () => invoke(session, "plugin:window|set_focus", { label: "main" }));
   } catch (e) {
@@ -123,7 +124,8 @@ export async function invoke<T>(browser: Browser, cmd: string, args: Record<stri
  * core records the account, and the token goes where the app on the profile reads its secrets. When the test
  * finishes, however it ends, the app is closed and the profile removed.
  */
-export async function freshApp(): Promise<RunningApp> {
+/** `before` runs on the opened app before a recording starts, to set the first frame (a list scrolled to its row). */
+export async function freshApp(before?: (browser: Browser) => Promise<unknown>): Promise<RunningApp> {
   const token = flowsToken();
   // A short, fixed place, since the app shows its paths (and recordings film them); one flow runs at a time.
   const dir = "/tmp/loadout-demo";
@@ -135,7 +137,7 @@ export async function freshApp(): Promise<RunningApp> {
     const connected = await createLibrary(profileHost(dir)).connect("github", JSON.parse(token) as TokenSet);
     if (!connected.ok) throw new Error(`connecting GitHub in the fresh profile: ${connected.error.message}`);
     setProfileSecret(dir, "github", token);
-    const app = await openApp(dir);
+    const app = await openApp(dir, before);
     onTestFinished(async () => {
       try {
         await app.close();

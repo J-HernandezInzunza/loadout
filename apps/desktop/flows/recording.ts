@@ -99,15 +99,9 @@ export const settle = () => (recording ? pause(900) : Promise.resolve());
 /** A longer pause on a page worth reading before the next click; nothing outside record mode. */
 export const linger = (ms = 3000) => (recording ? pause(ms) : Promise.resolve());
 
-/**
- * A chapter card with a title and a line, over a blurred page; nothing when not recording. `under` runs while the
- * card covers the page, for a step the viewer shouldn't watch (a scroll), and runs as is when not recording.
- */
-export async function chapter(browser: Browser, title: string, line: string, under?: () => Promise<unknown>): Promise<void> {
-  if (!recording) {
-    await under?.();
-    return;
-  }
+/** A chapter card with a title and a line, over a blurred page; nothing when not recording. */
+export async function chapter(browser: Browser, title: string, line: string): Promise<void> {
+  if (!recording) return;
   await raise(browser);
   await browser.execute((title: string, line: string) => {
     const card = document.createElement("div");
@@ -126,9 +120,7 @@ export async function chapter(browser: Browser, title: string, line: string, und
       setTimeout(() => card.remove(), 350);
     }, 1800);
   }, title, line);
-  await pause(400);
-  await under?.();
-  await pause(1900);
+  await pause(2300);
 }
 
 /**
