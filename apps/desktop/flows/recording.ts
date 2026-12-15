@@ -39,6 +39,8 @@ export const timing = {
 
 /** How long a page stays on screen before the next step, for `linger`. */
 export const read = {
+  /** a quick look before moving on */
+  peek: 500,
   /** a change worth seeing land */
   glance: 1000,
   /** a page that says what something is */

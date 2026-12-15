@@ -32,6 +32,7 @@ describe("sync installed entries", () => {
     await removed.waitForExist({ timeout: 15_000, timeoutMsg: "the diff doesn't show code-review's edit as removed" });
     await linger(read.review);
     await press(b, "Close");
+    await linger(read.peek);
 
     await chapter(b, "Sync", "The installed copy catches up with its source");
     // A checkbox, which press can't reach: code-review's local edits are what Sync would discard.
