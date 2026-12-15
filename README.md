@@ -8,6 +8,25 @@ Needs an Apple Silicon Mac with macOS 14 (Sonoma) or later, and `git` (run `xcod
 if you don't have it). Loadout is Mac-only for now; Linux and Windows are on the
 [roadmap](docs/ROADMAP.md).
 
+## See it in action
+
+### Preview, then install
+
+Pick an entry and Loadout checks what installing it would change before anything is written: where
+it comes from, the commit it brings, where it goes in your Claude directory, and which files are new.
+Install puts the copy in place; every project on this machine can use it.
+
+<!-- install.mp4 -->
+https://github.com/user-attachments/assets/14bd9b39-8740-4db1-bbbd-46f2ec5a9de8
+
+### Keep it up to date
+
+Sync checks every installed copy against its source and says what it would update, which local edits
+it would overwrite, and what's already current. Look at any change first, then sync them in one go.
+
+<!-- sync.mp4 -->
+https://github.com/user-attachments/assets/c12f3865-a6de-4698-a92d-178ff921716f
+
 ## Install
 
 ### With Homebrew
@@ -16,7 +35,7 @@ if you don't have it). Loadout is Mac-only for now; Linux and Windows are on the
 brew install --cask j-hernandezinzunza/tap/loadout
 ```
 
-The full name (`j-hernandezinzunza/tap/loadout`) taps this repository's tap and trusts only the
+The full name (`j-hernandezinzunza/tap/loadout`) taps Loadout's tap and trusts only the
 Loadout cask in it. Then [open it the first time](#opening-loadout-the-first-time).
 
 ### Without Homebrew
@@ -58,6 +77,15 @@ This removes the "downloaded from the internet" flag from Loadout.app, and from 
 
 macOS sometimes asks again after an upgrade. If it does, do this again.
 
+## Upgrade
+
+```sh
+brew upgrade --cask loadout
+```
+
+From a `.dmg`: download the new one and replace Loadout in Applications. Either way, macOS blocks the
+new copy once: [open it the first time](#opening-loadout-the-first-time) again.
+
 ### Moving from a `.dmg` install to Homebrew
 
 If the Loadout in Applications is the latest release:
@@ -69,15 +97,6 @@ brew install --cask --adopt j-hernandezinzunza/tap/loadout
 `--adopt` takes over an app only when it is identical to the one Homebrew would install. If yours is
 older, quit Loadout, move it to the Trash and install with Homebrew as above. Your catalogs, settings
 and sign-ins stay: they live in `~/Library/Application Support` and the keychain, not in the app.
-
-## Upgrade
-
-```sh
-brew upgrade --cask loadout
-```
-
-From a `.dmg`: download the new one and replace Loadout in Applications. Either way, macOS blocks the
-new copy once: [open it the first time](#opening-loadout-the-first-time) again.
 
 ## Sign in
 
