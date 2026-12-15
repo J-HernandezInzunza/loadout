@@ -19,6 +19,35 @@ interface Display {
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Every pace a recording keeps, in ms, in one place: retune here and re-record. A click's own beats are short; how
+ * long a page stays on screen is a `linger` the flow asks for, so each pause in a recording is one chosen for it.
+ */
+export const timing = {
+  /** an element scrolling into view before the cursor sets off */
+  scroll: 450,
+  /** the cursor travelling to what it clicks */
+  glide: 750,
+  /** after a click, for the change to land before the next step */
+  settle: 300,
+  /** a chapter card on screen, its fades included */
+  chapter: 2300,
+  /** the first frame held before the flow's first step */
+  lead: 400,
+  /** the last state held before the recording stops */
+  tail: 1500,
+};
+
+/** How long a page stays on screen before the next step, for `linger`. */
+export const read = {
+  /** a change worth seeing land */
+  glance: 1000,
+  /** a page that says what something is */
+  page: 1250,
+  /** a page to check before acting on it */
+  review: 1500,
+};
+
+/**
  * The display to record on: RECORD_DISPLAY's, else the sharpest, then the biggest. The window is centred there
  * and brought to the front, since the recorder films whatever is drawn over its region.
  */
@@ -75,7 +104,7 @@ export async function pointAt(browser: Browser, el: Placed & { scrollIntoView(o:
   if (!recording) return;
   // Scrolled smoothly into view first; a click would jump there.
   await el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  await pause(450);
+  await pause(timing.scroll);
   const { x, y } = await el.getLocation();
   const { width, height } = await el.getSize();
   const cx = x + width / 2;
@@ -84,7 +113,7 @@ export async function pointAt(browser: Browser, el: Placed & { scrollIntoView(o:
   await browser.execute((cx: number, cy: number) => {
     document.getElementById("__record_cursor")!.style.transform = `translate(${cx - 2}px, ${cy - 2}px)`;
   }, cx, cy);
-  await pause(750);
+  await pause(timing.glide);
   await browser.execute((cx: number, cy: number) => {
     const ring = document.createElement("div");
     Object.assign(ring.style, { position: "absolute", left: `${cx}px`, top: `${cy}px`, width: "34px", height: "34px", borderRadius: "50%", background: "rgba(37,99,235,.45)", zIndex: "2", animation: "__record_ring 450ms ease-out forwards" });
@@ -93,17 +122,17 @@ export async function pointAt(browser: Browser, el: Placed & { scrollIntoView(o:
   }, cx, cy);
 }
 
-/** After a click: time for the change to settle on screen. */
-export const settle = () => (recording ? pause(900) : Promise.resolve());
+/** After a click: time for the change to land on screen. */
+export const settle = () => (recording ? pause(timing.settle) : Promise.resolve());
 
-/** A longer pause on a page worth reading before the next click; nothing outside record mode. */
-export const linger = (ms = 3000) => (recording ? pause(ms) : Promise.resolve());
+/** A page held on screen before the next step, for one of `read`'s times; nothing outside record mode. */
+export const linger = (ms: number) => (recording ? pause(ms) : Promise.resolve());
 
 /** A chapter card with a title and a line, over a blurred page; nothing when not recording. */
 export async function chapter(browser: Browser, title: string, line: string): Promise<void> {
   if (!recording) return;
   await raise(browser);
-  await browser.execute((title: string, line: string) => {
+  await browser.execute((title: string, line: string, shown: number) => {
     const card = document.createElement("div");
     const t = document.createElement("div");
     t.textContent = title;
@@ -118,9 +147,9 @@ export async function chapter(browser: Browser, title: string, line: string): Pr
     setTimeout(() => {
       card.style.opacity = "0";
       setTimeout(() => card.remove(), 350);
-    }, 1800);
-  }, title, line);
-  await pause(2300);
+    }, shown);
+  }, title, line, timing.chapter - 500);
+  await pause(timing.chapter);
 }
 
 /**
@@ -137,11 +166,11 @@ export async function startRecording(browser: Browser, appPid: number, invokeFoc
   recorder.stderr!.on("data", (d: Buffer) => (said += d.toString()));
   await pause(1000);
   if (recorder.exitCode !== null) throw new Error(said.trim() || `the recorder quit (exit ${recorder.exitCode})`);
-  await pause(400);
+  await pause(timing.lead);
   // Listened for now, since the recorder can die mid-recording, long before the stop.
   const exited = new Promise<number | null>((r) => recorder.once("exit", (code) => r(code)));
   return async () => {
-    await pause(1500);
+    await pause(timing.tail);
     recorder.kill("SIGINT");
     const code = await Promise.race([exited, pause(20_000).then(() => "timeout" as const)]);
     if (code === "timeout") {
