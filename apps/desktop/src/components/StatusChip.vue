@@ -31,6 +31,10 @@ defineProps<{ tone: Row["tone"] }>();
   background: var(--status-disabled-tint);
   color: var(--status-disabled-ink);
 }
+.status-chip--update {
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+}
 .status-chip--attention {
   background: var(--status-attention-tint);
   color: var(--status-attention-ink);

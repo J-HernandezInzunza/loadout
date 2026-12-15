@@ -24,7 +24,7 @@ export interface ListFilter {
 export interface Row {
   entry: EntryRecord;
   status: string;
-  tone: "installed" | "absent" | "attention" | "disabled";
+  tone: "installed" | "absent" | "attention" | "disabled" | "update";
   overrides: string[];
 }
 
@@ -42,7 +42,7 @@ export function installStatus(entry: EntryRecord): Pick<Row, "status" | "tone"> 
     case "drifted":
       return { status: "edited locally", tone: "attention" };
     case "stale":
-      return { status: "update available", tone: "attention" };
+      return { status: "update available", tone: "update" };
     case "not_installed":
       return { status: "not installed", tone: "absent" };
   }
@@ -208,7 +208,7 @@ export function describeSyncState(item: PlanItem): string {
 /** The badge tone for the same state. */
 export function syncTone(item: PlanItem): Row["tone"] {
   if (isUnchanged(item)) return "installed";
-  if (item.state === "installed") return "attention";
+  if (item.state === "installed") return "update";
   return destTone(item.state);
 }
 
@@ -232,6 +232,22 @@ export function summarizeChanges(preview: PlanItem["preview"]): string {
 export function hasDiff(item: PlanItem): boolean {
   if (item.status !== "ready" || item.preview.kind !== "files") return false;
   return item.preview.newInstall || summarizeChanges(item.preview) !== "no changes";
+}
+
+/** How many of each type, in words: "1 skill and 2 agents". */
+export function describeAmounts(items: { type: "skill" | "agent" | "prompt" }[]): string {
+  const counted = (["skill", "agent", "prompt"] as const)
+    .map((type) => ({ type, n: items.filter((i) => i.type === type).length }))
+    .filter((t) => t.n > 0)
+    .map((t) => `${t.n} ${t.type}${t.n === 1 ? "" : "s"}`);
+  return listNames(counted);
+}
+
+/** Names joined for a sentence, the first few and how many more: "a, b and 3 more". */
+export function listNames(names: string[], shown = 4): string {
+  const visible = names.length > shown + 1 ? [...names.slice(0, shown), `${names.length - shown} more`] : names;
+  if (visible.length < 2) return visible.join("");
+  return `${visible.slice(0, -1).join(", ")} and ${visible.at(-1)}`;
 }
 
 /** The catalog whose copy sits at the destination when it isn't this item's, so installing replaces it; else null. */

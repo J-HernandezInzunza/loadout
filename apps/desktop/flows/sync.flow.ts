@@ -16,7 +16,7 @@ describe("sync installed entries", () => {
 
     await chapter(b, "Check for updates", "Every installed copy, against its source");
     await press(b, "Sync");
-    await sees(b, "2 to update");
+    await sees(b, "Syncing updates 2 skills");
     const waiting = await b.$('//li[contains(@class, "sync__item")][.//span[normalize-space(.)="release-notes"]]');
     await waiting.waitForExist({ timeout: 15_000, timeoutMsg: "release-notes isn't listed to update" });
     expect(readFileSync(copy, "utf8")).not.toContain(newLine);
@@ -38,8 +38,8 @@ describe("sync installed entries", () => {
     await pointAt(b, overwrite);
     await overwrite.click();
     await settle();
-    await press(b, "Sync");
-    await sees(b, "2 updated");
+    await press(b, "Sync 2 entries");
+    await sees(b, "Synced 2 skills");
     expect(readFileSync(copy, "utf8")).toContain(newLine);
   });
 });
