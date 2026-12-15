@@ -1,5 +1,5 @@
 // npm run record -- <flow> (M16.12): runs one flow in record mode while the recorder films the app's window,
-// then composites it: the window, its corners masked, on a gradient wallpaper with a soft shadow, as H.264
+// then composites it: the window, masked by its own outline, on a gradient wallpaper with a soft shadow, as H.264
 // (S16, S17). Writes apps/desktop/demo/out/<flow>.mp4.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -31,19 +31,19 @@ function buildRecorder(): void {
   }
 }
 
-/** The ProRes capture onto the wallpaper, at the capture's scale, then down to the canvas size. */
-function composite(mov: string, mp4: string): void {
+/** The ProRes capture, masked by the window's outline, onto the wallpaper at the capture's scale, then down to the canvas size. */
+function composite(mov: string, outline: string, mp4: string): void {
   const probed = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", mov], { encoding: "utf8" });
   const [ww, wh] = probed.trim().split(",").map(Number) as [number, number];
-  // The window can open a little smaller than configured (1080 wide for 1100), so the mask takes the capture's own
-  // size, and the scale comes from the side that kept its configured length.
+  // The window can open a little smaller than configured (1080 wide for 1100), so the scale comes from the side
+  // that kept its configured length.
   const s = Math.max(ww / appWindow.width, wh / appWindow.height);
   const px = (n: number) => Math.round(n * s);
   const [cw, ch] = [px(canvas.width), px(canvas.height)];
-  const [x, y, r, pad] = [Math.round((cw - ww) / 2), Math.round((ch - wh) / 2), px(10), px(100)];
+  const [x, y, pad] = [Math.round((cw - ww) / 2), Math.round((ch - wh) / 2), px(100)];
   const graph = [
-    // A rounded-rectangle mask: whatever showed behind the window's corners goes.
-    `color=black:s=${ww}x${wh}:d=1,format=gray,geq=lum='255*lte(pow(X-clip(X\\,${r}\\,${ww - r})\\,2)+pow(Y-clip(Y\\,${r}\\,${wh - r})\\,2)\\,${r * r})',loop=-1:1:0[mask]`,
+    // The outline's transparency is the mask: whatever showed behind the window's corners goes.
+    `[1:v]alphaextract,loop=-1:1:0[mask]`,
     `[mask]split[m1][m2]`,
     // The recorder only gets frames when the window changes, so the last state is held on for the closing pause.
     `[0:v]fps=30,tpad=stop_mode=clone:stop_duration=1.5,format=rgba[v]`,
@@ -56,7 +56,7 @@ function composite(mov: string, mp4: string): void {
     `[w1][win]overlay=x=${x}:y=${y}:shortest=1,scale=${canvas.width}:${canvas.height}:flags=lanczos,format=yuv420p[out]`,
   ].join(";");
   const duration = String(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mov], { encoding: "utf8" }).trim()) + 1.5);
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", mov, "-filter_complex", graph, "-map", "[out]", "-t", duration, "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-movflags", "+faststart", mp4], { stdio: "inherit" });
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", mov, "-i", outline, "-filter_complex", graph, "-map", "[out]", "-t", duration, "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-movflags", "+faststart", mp4], { stdio: "inherit" });
 }
 
 const [name] = process.argv.slice(2);
@@ -70,7 +70,9 @@ buildRecorder();
 execFileSync("npm", ["run", "app:build:debug"], { cwd: repo, stdio: "inherit" });
 mkdirSync(out, { recursive: true });
 const mov = join(out, `${name}.mov`);
+const outline = join(out, `${name}.mask.png`);
 rmSync(mov, { force: true });
+rmSync(outline, { force: true });
 
 console.log("\nRecording: turn on Do Not Disturb, since anything drawn over the window is filmed, and leave the mouse alone.\n");
 const run = spawnSync("npx", ["vitest", "run", "--config", join(flows, "vitest.config.ts"), `${name}.flow.ts`], {
@@ -81,6 +83,7 @@ const run = spawnSync("npx", ["vitest", "run", "--config", join(flows, "vitest.c
 if (run.status !== 0) process.exit(run.status ?? 1);
 
 const mp4 = join(out, `${name}.mp4`);
-composite(mov, mp4);
+composite(mov, outline, mp4);
 rmSync(mov);
+rmSync(outline);
 console.log(`\nWrote ${mp4} (${(statSync(mp4).size / 1e6).toFixed(1)} MB)`);
