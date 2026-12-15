@@ -39,6 +39,8 @@ const ALLOWED_DISABLED = new Set<string>([
   // and the toggle is in flight, not refused.
   "components/EntryList.vue: .entry-list__switch:disabled",
   "components/UnmanagedList.vue: .unmanaged__switch:disabled",
+  // Full strength with a progress cursor while its work runs: in flight, not refused, as the switches above.
+  'components/BusyButton.vue: .busy-button[aria-busy="true"]:disabled',
 ]);
 const DISABLED_STATE = /^\s*(opacity|cursor)\b/;
 

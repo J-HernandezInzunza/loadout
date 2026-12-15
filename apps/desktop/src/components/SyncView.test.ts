@@ -300,7 +300,7 @@ describe("UI-38: sync", () => {
     }
   });
 
-  it("keeps the plan on screen while it syncs, busy beside a disabled Sync, until the run's held minimum has passed", async () => {
+  it("keeps the plan on screen while it syncs, the Sync button saying so, until the run's held minimum has passed", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       const held = mountView(SyncView, {
@@ -315,7 +315,9 @@ describe("UI-38: sync", () => {
       await held.find(".sync__go").trigger("click");
       await flushPromises();
       expect(headline(held)).toBe("Syncing updates 1 skill");
-      expect([held.find(".sync__actions .busy").text(), held.find(".sync__go").attributes("disabled")]).toEqual(["Fetching and writing files…", ""]);
+      const sync = held.find(".sync__go");
+      expect([sync.attributes("aria-busy"), sync.attributes("aria-label"), sync.attributes("disabled"), sync.text()]).toEqual(["true", "Syncing…", "", "Sync 1 entry"]);
+      expect(held.find(".sync__actions .busy").exists()).toBe(false);
 
       await vi.advanceTimersByTimeAsync(READABLE_MS);
       await flushPromises();
