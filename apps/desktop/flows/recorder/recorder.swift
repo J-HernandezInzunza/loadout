@@ -1,15 +1,19 @@
 // Records the app's window for `npm run record` (M16.12, S17): ScreenCaptureKit on the window's region of its
 // display, which keeps the real window buttons (capturing the window alone swaps them for a sharing pill), so
-// the window must be in front and whatever covers it would be recorded. ProRes 4444 at the display's scale;
-// record.ts composites it, and compiles this on demand (swiftc -parse-as-library).
+// the window must be in front and whatever covers it would be recorded. ProRes 4444 at the display's scale, and
+// beside it one still of the window alone, whose transparency is the window's exact outline: record.ts masks the
+// region with it, and compiles this on demand (swiftc -parse-as-library).
 //
 //   recorder displays               the displays as JSON: CG global frame (top-left origin), scale
-//   recorder record <pid> <out.mov> records that process's window until SIGINT or SIGTERM
+//   recorder record <pid> <out.mov> records that process's window until SIGINT or SIGTERM, then writes the
+//                                   outline to <out>.mask.png
 import AppKit
 import AVFoundation
 import CoreMedia
 import Foundation
+import ImageIO
 import ScreenCaptureKit
+import UniformTypeIdentifiers
 
 func fail(_ message: String, _ code: Int32 = 1) -> Never {
   FileHandle.standardError.write("recorder: \(message)\n".data(using: .utf8)!)
@@ -150,5 +154,21 @@ struct Recorder {
     try await stream.stopCapture()
     // The file ends at the last change; record.ts holds that frame on for the closing pause.
     say("wrote \(await writer.finish()) frames")
+    // Taken after the film, so whatever macOS draws while the window alone is captured never shows in it.
+    try await writeOutline(of: window, width: config.width, height: config.height, to: url.deletingPathExtension().appendingPathExtension("mask.png"))
+  }
+
+  /// The window alone, without its shadow, as a PNG at the film's size: clear outside its rounded corners.
+  static func writeOutline(of window: SCWindow, width: Int, height: Int, to url: URL) async throws {
+    let config = SCStreamConfiguration()
+    config.width = width
+    config.height = height
+    config.showsCursor = false
+    config.ignoreShadowsSingleWindow = true
+    config.backgroundColor = .clear
+    let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: config)
+    guard let png = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { fail("can't write \(url.path)", 4) }
+    CGImageDestinationAddImage(png, image, nil)
+    guard CGImageDestinationFinalize(png) else { fail("writing \(url.path) failed", 4) }
   }
 }
