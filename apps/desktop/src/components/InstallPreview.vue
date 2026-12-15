@@ -172,7 +172,7 @@ async function install() {
       remember.value = false;
     }
     const overwrite = replacing.value.length ? { overwrite: { unmanaged: replacing.value } } : {};
-    const applied = await activity.withActivity(`installing ${props.name}…`, (signal) => library.applyInstall(issued, { signal, ...overwrite }));
+    const applied = await activity.withActivity(`installing ${props.name}…`, (signal) => pace(library.applyInstall(issued, { signal, ...overwrite })));
     if (!applied.ok && applied.error.code === "STALE_PLAN") {
       notice.value = "Something changed since the preview, so here is a fresh one.";
       await preview();
@@ -337,7 +337,7 @@ onUnmounted(() => {
             Re-check
           </button>
         </div>
-        <ul class="install-preview__plan fade-in">
+        <ul class="install-preview__plan">
           <li
             v-for="item in items"
             :key="item.dest"
@@ -504,10 +504,10 @@ onUnmounted(() => {
         >
           Cancelled; what installed before that stays installed.
         </StatusBanner>
-        <p class="install-preview__done fade-in">
+        <p class="install-preview__done">
           Installed {{ report.installed.length }} {{ report.installed.length === 1 ? "item" : "items" }}.
         </p>
-        <ul class="install-preview__plan fade-in">
+        <ul class="install-preview__plan">
           <li
             v-for="item in report.installed"
             :key="item.dest"

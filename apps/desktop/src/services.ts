@@ -16,7 +16,7 @@ function required<T>(key: InjectionKey<T>): T {
 export const useLibrary = (): Library => required(libraryKey);
 export const useAuditLog = (): AuditLog => required(auditLogKey);
 
-/** How long a check's busy state stays up at least: a fast answer replacing it at once reads as a jump, not a check. */
+/** How long a check's or a write's busy state stays up at least: a fast answer replacing it at once reads as a jump, not a step. */
 export const READABLE_MS = 700;
 export const readableKey: InjectionKey<number> = Symbol("readable");
 

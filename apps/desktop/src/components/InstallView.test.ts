@@ -215,6 +215,29 @@ describe("a check that answers at once", () => {
     await flushPromises();
     expect(go(wrapper).text()).toBe("Install tidy");
   });
+
+  it("holds an install that finishes at once in its installing state, then shows what it installed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const { wrapper } = mountView(InstallView, {
+      seed: { ...seededState(), entries: [entryRecord({ name: "tidy", catalog: "team" })] },
+      props: { name: "tidy", back: "tidy" },
+      readable: READABLE_MS,
+      library: {
+        planInstall: async () => ok({ items: [item("tidy")], opDir: "/tmp/op", fingerprint: "f" } as never),
+        applyInstall: async (plan) => ok({ installed: plan.items.map((i) => ({ type: i.type, name: i.name, dest: i.dest, preview: i.preview })), stopped: null, aborted: false }),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(READABLE_MS);
+    await flushPromises();
+    await go(wrapper).trigger("click");
+    await flushPromises();
+    expect([wrapper.find(".busy").text(), go(wrapper).attributes("disabled")]).toEqual(["Fetching and writing files…", ""]);
+    expect(wrapper.find(".install-preview__done").exists()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(READABLE_MS);
+    await flushPromises();
+    expect(wrapper.find(".install-preview__done").text()).toBe("Installed 1 item.");
+  });
 });
 
 describe("the summary", () => {

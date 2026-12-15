@@ -300,6 +300,31 @@ describe("UI-38: sync", () => {
     }
   });
 
+  it("keeps the plan on screen while it syncs, busy beside a disabled Sync, until the run's held minimum has passed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const held = mountView(SyncView, {
+        readable: READABLE_MS,
+        library: {
+          planSync: async () => ok({ items: [item("tidy")], upToDate: [], unmanaged: [], loadouts: [], opDir: "/tmp/op", fingerprint: "f" } as never),
+          applySync: async (plan) => ok({ synced: plan.items.map((i) => ({ ...ref(i.name), dest: i.dest, preview: i.preview })), upToDate: [], failed: [], dependencies: [], unmanaged: [], missing: [], loadouts: [] }),
+        },
+      }).wrapper;
+      await vi.advanceTimersByTimeAsync(READABLE_MS);
+      await flushPromises();
+      await held.find(".sync__go").trigger("click");
+      await flushPromises();
+      expect(headline(held)).toBe("Syncing updates 1 skill");
+      expect([held.find(".sync__actions .busy").text(), held.find(".sync__go").attributes("disabled")]).toEqual(["Fetching and writing files…", ""]);
+
+      await vi.advanceTimersByTimeAsync(READABLE_MS);
+      await flushPromises();
+      expect(headline(held)).toBe("Synced 1 skill");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe("an item's changes", () => {
     // jsdom has <dialog> but not showModal, the call that makes it modal.
     beforeEach(() => {
