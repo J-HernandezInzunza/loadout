@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- For 32px and below: larger pieces, with their edges on the 16px pixel grid. -->
+  <defs>
+    <linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8f2"/></linearGradient>
+    <linearGradient id="skill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4be3cf"/><stop offset="1" stop-color="#1fbfae"/></linearGradient>
+    <linearGradient id="agent" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a0a7ff"/><stop offset="1" stop-color="#757df0"/></linearGradient>
+    <linearGradient id="prompt" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f08df8"/><stop offset="1" stop-color="#d95cec"/></linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#case)"/>
+  <rect x="72" y="72" width="880" height="880" rx="192" fill="none" stroke="#1a2440" stroke-opacity="0.18" stroke-width="16"/>
+  <path d="M256 128H448A64 64 0 0 1 512 192V576H768A64 64 0 0 1 832 640V832A64 64 0 0 1 768 896H256A64 64 0 0 1 192 832V192A64 64 0 0 1 256 128Z" fill="#3a4763"/>
+  <rect x="256" y="192" width="192" height="384" rx="44" fill="url(#skill)"/>
+  <rect x="256" y="640" width="192" height="192" rx="44" fill="url(#agent)"/>
+  <rect x="512" y="640" width="256" height="192" rx="44" fill="url(#prompt)"/>
+</svg>

@@ -34,6 +34,14 @@ your shell's environment.
 `app:build:release` is a rehearsal, not a release: only a pushed tag makes one (Releasing, below). The
 release workflow test fails if the workflow's build command and this script stop matching.
 
+## The app icon
+
+`apps/desktop/src-tauri/icons/` holds two SVG masters: `icon-small.svg` for 16 and 32 pixels, `icon.svg`
+for 64 and up. Edit those, never the PNGs or `icon.icns`, then run `tools/icons.sh`: it renders every
+file `tauri.conf.json`'s `bundle.icon` lists, with `tauri icon` for the PNGs and `iconutil` for the
+`.icns`. Commit the masters and what it wrote together. Plain `tauri icon` takes one master and also
+writes Windows, iOS and Android sets, which this Mac-only app doesn't use.
+
 ## Profiles, flows and recordings
 
 New here, or want a demo video? `docs/recording-demos.md` walks through it from a fresh clone: setup,
