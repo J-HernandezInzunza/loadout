@@ -61,6 +61,9 @@ Release builds have no such path.
 | `flows` | runs every flow in `apps/desktop/flows/` against the real app, each on a freshly seeded profile at `/tmp/loadout-demo` |
 | `record -- <flow>` | runs one flow at recording pace and writes `apps/desktop/demo/out/<flow>.mp4` |
 
+`showcase/capture --out <folder>` isn't an npm script: it's the command every tool on the showcase site has. It
+films the stories in `showcase/` clean, for the site to polish (`docs/recording-demos.md`, section 6).
+
 The seeded machine has a copy in each state the app draws. Seeding force-pushes the demo repo's
 `demo-stale` branch between its two tags, so `release-notes` reads behind its source, and the
 `entry` flow opens a real pull request there, then closes it. So seeding needs push access to the demo

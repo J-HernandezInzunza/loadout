@@ -1,9 +1,10 @@
-// Install a skill from the catalog, through its preview.
+// Install a skill from the catalog, through its preview. Also the showcase's install story, whose scenes and captions
+// are in showcase/stories/install/story.json.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { chapter, linger, read } from "./recording.ts";
+import { linger, read, scene, shot } from "./recording.ts";
 
 describe("install a skill", () => {
   it("previews what goes where, then installs test-first", async () => {
@@ -16,16 +17,19 @@ describe("install a skill", () => {
     const b = app.browser;
     const dest = join(app.home, ".claude/skills/test-first/SKILL.md");
 
-    await chapter(b, "Install a skill", "See what goes where before anything is written");
+    await scene(b, "browse");
     await press(b, "Open test-first");
     await linger(read.page);
     await press(b, "Install and set up");
     await sees(b, "Nothing has been written yet");
     expect(existsSync(dest)).toBe(false);
+    await scene(b, "preview");
+    await shot("install");
     await linger(read.review);
 
     await press(b, "Install test-first");
     await sees(b, "Installed 1 item");
+    await scene(b, "installed");
     expect(existsSync(dest)).toBe(true);
   });
 });

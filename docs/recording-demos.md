@@ -142,6 +142,33 @@ branch) it must undo, as `entry.flow.ts` does.
 
 A video shows whatever the app looks like when you record it. After a UI change, record again.
 
+## 6. Assets for the showcase
+
+The showcase site (`tools-showcase`) makes the finished shots and demos of every tool the same way. Each
+tool captures its own app clean, and the site adds the frame, captions, zooms and pointer, so what's on
+screen is always the real app. From a `tools-showcase` checkout beside this one:
+
+```bash
+npm run showcase -- loadout
+```
+
+That runs this repo's half, which also runs alone:
+
+```bash
+showcase/capture --out /tmp/loadout-capture            # every story, in light and dark
+showcase/capture install --out /tmp/loadout-capture    # one story
+```
+
+- **`showcase/showcase.json`** lists the stories and switches each kind of asset on or off.
+- **`showcase/stories/<id>/story.json`** holds a story's words: its title, and a caption for each scene.
+  Changing them needs no new capture.
+- **`apps/desktop/flows/<id>.flow.ts`** plays the story. `scene(b, "<scene>")` marks where each scene
+  starts and `shot("<name>")` a moment to keep as a screenshot. A test checks they match `story.json`.
+
+For each story and theme the folder gets the film (`install-light.mp4`), the window's outline, a cue sheet
+(`install-light.cues.json`: when each scene starts and where each click lands) and its shots, plus
+`manifest.json` saying which version and commit they show.
+
 ## Troubleshooting
 
 | Message | What to do |

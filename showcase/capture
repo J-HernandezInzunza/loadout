@@ -1,0 +1,3 @@
+#!/bin/sh
+# The showcase contract's capture command: showcase/capture [story ...] --out <folder> (docs/recording-demos.md).
+exec node "$(dirname "$0")/../apps/desktop/flows/capture.ts" "$@"

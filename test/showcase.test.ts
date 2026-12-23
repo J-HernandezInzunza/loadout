@@ -1,0 +1,48 @@
+// The showcase contract (showcase/): the site films the stories listed there and reads their words, so each needs a
+// flow that plays its scenes, and a caption and alt text for everything shown.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { cueSheet } from "../apps/desktop/flows/cues.ts";
+import { readShowcase, readStory } from "../apps/desktop/flows/story.ts";
+
+const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+const showcase = readShowcase();
+
+describe("showcase/", () => {
+  it("has a capture command that can be run", () => {
+    expect(statSync(path("showcase/capture")).mode & 0o111).not.toBe(0);
+  });
+
+  it.each(showcase.stories)("the %s story is played by its flow, scene by scene", (id) => {
+    const flow = path(`apps/desktop/flows/${id}.flow.ts`);
+    expect(existsSync(flow)).toBe(true);
+    const source = readFileSync(flow, "utf8");
+    const played = (call: RegExp) => [...source.matchAll(call)].map((m) => m[1]);
+    const { scenes } = readStory(id);
+    expect(played(/\bscene\(b, "([^"]+)"\)/g)).toEqual(scenes.map((s) => s.id));
+    expect(played(/\bshot\("([^"]+)"\)/g)).toEqual(scenes.flatMap((s) => (s.shot ? [s.shot.name] : [])));
+  });
+
+  it.each(showcase.stories)("the %s story has every word the site shows", (id) => {
+    const { title, summary, scenes } = readStory(id);
+    const words = [title, summary, ...scenes.flatMap((s) => [s.caption, ...(s.shot ? [s.shot.alt] : [])])];
+    expect(words.filter((w) => !w?.trim())).toEqual([]);
+  });
+});
+
+describe("cueSheet", () => {
+  // A 1100×760 window at 2x: a 28-point title bar above a 732-point page.
+  const film = { width: 2200, height: 1520 };
+  const raw = { start: 10_000, end: 22_500, page: { width: 1100, height: 732 } };
+
+  it("times cues from the film's first frame", () => {
+    const sheet = cueSheet({ ...raw, cues: [{ at: 11_400, scene: "browse" }, { at: 15_250, shot: "install" }] }, film);
+    expect(sheet).toEqual({ size: film, scale: 2, duration: 12.5, cues: [{ t: 1.4, scene: "browse" }, { t: 5.25, shot: "install" }] });
+  });
+
+  it("places a click in the filmed window, below its title bar", () => {
+    const { cues } = cueSheet({ ...raw, cues: [{ at: 12_000, click: { x: 550, y: 352 } }] }, film);
+    expect(cues).toEqual([{ t: 2, click: { x: 0.5, y: 0.5 } }]);
+  });
+});

@@ -1,0 +1,7 @@
+{
+  "contract": 1,
+  "tool": "loadout",
+  "make": { "shots": true, "demos": true, "gifs": false },
+  "themes": ["light", "dark"],
+  "stories": ["install"]
+}

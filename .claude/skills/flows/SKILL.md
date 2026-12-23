@@ -58,6 +58,8 @@ Done when it prints `Wrote …/apps/desktop/demo/out/<name>.mp4 (… MB)`; give 
    - `sees(b, text)`: waits for text anywhere on the page, the Commands log included. To show something
      is in one list, read that list's element text instead.
    - `chapter(b, title, line)`: a card in recordings, nothing otherwise; one per stage of the workflow.
+   - `scene(b, id)` and `shot(name)`: in place of `chapter`, in a flow that is also a showcase story
+     (`docs/recording-demos.md`, section 6).
    - What the app wrote, checked on disk under `app.home`, the profile's home.
 4. Undo anything the flow does outside the profile, in hooks that run however the test ends, and sweep
    what an interrupted run left before starting: `entry.flow.ts` closes the pull requests it opens on the

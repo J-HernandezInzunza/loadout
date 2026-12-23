@@ -60,6 +60,8 @@ final class Writer: NSObject, SCStreamOutput, @unchecked Sendable {
       guard writer.startWriting() else { return }
       writer.startSession(atSourceTime: sb.presentationTimeStamp)
       started = true
+      // A capture times its cues from the first frame (recording.ts).
+      say("first frame at \(Int(Date().timeIntervalSince1970 * 1000))")
     }
     if input.isReadyForMoreMediaData, input.append(sb) { frames += 1 }
   }

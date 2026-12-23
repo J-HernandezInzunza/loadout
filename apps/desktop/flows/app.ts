@@ -69,6 +69,8 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; a
     // recording keeps it, with the window in front.
     if (!recording) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
+    // A capture films each story once per theme.
+    if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
     // In record mode (npm run record), the recorder films from here until close.
     stopRecording = await startRecording(session, app.pid!, () => invoke(session, "plugin:window|set_focus", { label: "main" }));

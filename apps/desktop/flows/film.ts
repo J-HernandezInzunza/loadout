@@ -1,0 +1,68 @@
+// What `npm run record` and `showcase/capture` share: the recorder, the debug app, and playing a flow while it's filmed.
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const repo = fileURLToPath(new URL("../../..", import.meta.url));
+const flows = fileURLToPath(new URL(".", import.meta.url));
+const recorder = join(repo, "apps/desktop/demo/.bin/recorder");
+const recorderSource = join(flows, "recorder/recorder.swift");
+
+export const flowNames = () => readdirSync(flows).filter((f) => f.endsWith(".flow.ts")).map((f) => f.replace(".flow.ts", ""));
+
+function need(program: string, hint: string): void {
+  if (spawnSync("which", [program]).status !== 0) throw new Error(`${program} is needed: ${hint}`);
+}
+
+/** Compiled on demand, and again when its source changes. */
+function buildRecorder(): void {
+  if (existsSync(recorder) && statSync(recorder).mtimeMs > statSync(recorderSource).mtimeMs) return;
+  need("swiftc", "xcode-select --install (the Command Line Tools)");
+  mkdirSync(join(recorder, ".."), { recursive: true });
+  const built = spawnSync("swiftc", ["-O", "-parse-as-library", recorderSource, "-o", recorder], { encoding: "utf8" });
+  if (built.status !== 0) {
+    throw new Error(`the recorder didn't compile, so Swift can't build against the macOS SDK here (reinstalling the Command Line Tools fixes a broken one, S17):\n${built.stderr}`);
+  }
+}
+
+/** Builds what filming needs, and says how to leave the screen alone while it runs. */
+export function prepare(): void {
+  need("ffmpeg", "brew install ffmpeg");
+  buildRecorder();
+  execFileSync("npm", ["run", "app:build:debug"], { cwd: repo, stdio: "inherit" });
+  console.log("\nRecording: turn on Do Not Disturb, since anything drawn over the window is filmed, and leave the mouse alone.\n");
+}
+
+export interface Take {
+  /** the ProRes film, whose frames come only when the window changes */
+  mov: string;
+  /** a still whose transparency is the window's outline */
+  outline: string;
+  /** a capture's cues, as the flow noted them */
+  cues: string;
+}
+
+/** Plays one flow while the recorder films it, as `<out>/<name>.*`; exits when the flow fails. */
+export function film(flow: string, out: string, name: string, env: Record<string, string>): Take {
+  const take = { mov: join(out, `${name}.mov`), outline: join(out, `${name}.mask.png`), cues: join(out, `${name}.raw.json`) };
+  mkdirSync(out, { recursive: true });
+  discard(take);
+  const run = spawnSync("npx", ["vitest", "run", "--config", join(flows, "vitest.config.ts"), `${flow}.flow.ts`], {
+    cwd: repo,
+    stdio: "inherit",
+    env: { ...process.env, ...env, RECORD_STORY: flow, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder },
+  });
+  if (run.status !== 0) process.exit(run.status ?? 1);
+  return take;
+}
+
+export function discard(take: Take): void {
+  for (const file of Object.values(take) as string[]) rmSync(file, { force: true });
+}
+
+export function filmSize(mov: string): { width: number; height: number } {
+  const probed = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", mov], { encoding: "utf8" });
+  const [width, height] = probed.trim().split(",").map(Number) as [number, number];
+  return { width, height };
+}
