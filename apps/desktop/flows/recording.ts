@@ -8,6 +8,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "./app.ts";
 import type { CueKind, RawCues } from "./cues.ts";
+import { appWindow } from "./film.ts";
 import { readStory } from "./story.ts";
 
 const capturing = process.env.RECORD === "capture";
@@ -60,20 +61,45 @@ export const read = {
   review: 1500,
 };
 
+/** Runs one of Tauri's window commands on the app's window. */
+type WindowCommand = <T>(command: string) => Promise<T>;
+
 /**
- * The display to record on: RECORD_DISPLAY's, else the sharpest, then the biggest. The window is centred there
- * and brought to the front, since the recorder films whatever is drawn over its region.
+ * Brings the window to the front. macOS can refuse to make the app the active one, leaving its window buttons grey,
+ * so a capture, whose takes have to match, keeps trying and asks for a click.
  */
-async function stage(browser: Browser, invokeFocus: () => Promise<void>): Promise<void> {
+async function bringToFront(windowCommand: WindowCommand): Promise<void> {
+  await windowCommand("set_focus");
+  await pause(600);
+  if (!capturing || (await windowCommand<boolean>("is_focused"))) return;
+  console.log("\nmacOS left another app active. Click the title bar of the Loadout window to go on.\n");
+  const deadline = Date.now() + 60_000;
+  while (!(await windowCommand<boolean>("is_focused"))) {
+    if (Date.now() > deadline) throw new Error("Loadout never became the active app, so its window buttons would film grey");
+    await pause(1000);
+    await windowCommand("set_focus");
+  }
+  await pause(600);
+}
+
+/**
+ * The display to record on: RECORD_DISPLAY's, else the sharpest, then the biggest. The window is centred there at
+ * its configured size, since macOS may have opened it on another display and shrunk it to fit, and brought to the
+ * front, since the recorder films whatever is drawn over its region.
+ */
+async function stage(browser: Browser, windowCommand: WindowCommand): Promise<void> {
   const displays = JSON.parse(execFileSync(process.env.RECORDER!, ["displays"], { encoding: "utf8" })) as Display[];
   const chosen = process.env.RECORD_DISPLAY
     ? displays.find((d) => String(d.id) === process.env.RECORD_DISPLAY)
     : [...displays].sort((a, b) => b.scale - a.scale || b.width * b.height - a.width * a.height)[0];
   if (!chosen) throw new Error(`no display ${process.env.RECORD_DISPLAY ?? ""}: ${displays.map((d) => d.id).join(", ")}`);
-  const { width, height } = await browser.getWindowRect();
-  await browser.setWindowRect(Math.round(chosen.x + (chosen.width - width) / 2), Math.round(chosen.y + (chosen.height - height) / 2), null, null);
-  await invokeFocus();
-  await pause(600);
+  const { width, height } = appWindow;
+  await browser.setWindowRect(Math.round(chosen.x + (chosen.width - width) / 2), Math.round(chosen.y + (chosen.height - height) / 2), width, height);
+  const placed = await browser.getWindowRect();
+  if (Math.abs(placed.width - width) > 1 || Math.abs(placed.height - height) > 1) {
+    throw new Error(`the window is ${placed.width}x${placed.height} on display ${chosen.id}, not ${width}x${height}: RECORD_DISPLAY=<id> picks another (${displays.map((d) => d.id).join(", ")})`);
+  }
+  await bringToFront(windowCommand);
 }
 
 /** The overlay: injected once per app, raised above any modal <dialog> before each move. */
@@ -112,11 +138,25 @@ interface Placed {
   getSize(): Promise<{ width: number; height: number }>;
 }
 
-/** Glides the cursor to the element's centre, rings it, and leaves the click to the caller; a capture notes the click. */
-export async function pointAt(browser: Browser, el: Placed & { scrollIntoView(o: ScrollIntoViewOptions): Promise<unknown> }): Promise<void> {
+/** Scrolls an element smoothly into view and waits for it to stop, since a click would jump there. */
+export async function bringIntoView(browser: Browser, el: Placed): Promise<void> {
   if (!recording) return;
-  // Scrolled smoothly into view first; a click would jump there.
-  await el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  await browser.execute(async (el: HTMLElement) => {
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    let top = NaN;
+    for (let still = 0; still < 6; ) {
+      await new Promise(requestAnimationFrame);
+      const now = el.getBoundingClientRect().top;
+      still = now === top ? still + 1 : 0;
+      top = now;
+    }
+  }, el as unknown as HTMLElement);
+}
+
+/** Glides the cursor to the element's centre, rings it, and leaves the click to the caller; a capture notes the click. */
+export async function pointAt(browser: Browser, el: Placed): Promise<void> {
+  if (!recording) return;
+  await bringIntoView(browser, el);
   await pause(timing.scroll);
   const { x, y } = await el.getLocation();
   const { width, height } = await el.getSize();
@@ -183,6 +223,8 @@ export async function scene(browser: Browser, id: string): Promise<void> {
     if (index === 0) await chapter(browser, story.title, story.summary);
     return;
   }
+  // What the scene opens on is on screen before its caption.
+  await pause(timing.settle);
   cue({ scene: id });
   await pause(timing.scene);
 }
@@ -198,9 +240,9 @@ export async function shot(name: string): Promise<void> {
  * In record mode, stages the window and starts the recorder on the app's process; the returned stop holds the
  * last state a moment, then stops it. Outside record mode, a stop that does nothing.
  */
-export async function startRecording(browser: Browser, appPid: number, invokeFocus: () => Promise<void>): Promise<() => Promise<void>> {
+export async function startRecording(browser: Browser, appPid: number, windowCommand: WindowCommand): Promise<() => Promise<void>> {
   if (!recording) return async () => {};
-  await stage(browser, invokeFocus);
+  await stage(browser, windowCommand);
   if (!capturing) await injectOverlay(browser);
   const page = await browser.execute(() => ({ width: innerWidth, height: innerHeight }));
   const out = join(process.env.RECORD_OUT!, `${process.env.RECORD_NAME}.mov`);

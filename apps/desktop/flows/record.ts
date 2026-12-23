@@ -2,22 +2,19 @@
 // then composites it: the window, masked by its own outline, on a gradient wallpaper with a soft shadow, as H.264
 // (S16, S17). Writes apps/desktop/demo/out/<flow>.mp4.
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { join } from "node:path";
-import { discard, film, filmSize, flowNames, prepare, repo } from "./film.ts";
+import { appWindow, discard, film, filmSize, flowNames, prepare, repo } from "./film.ts";
 
 const out = join(repo, "apps/desktop/demo/out");
 
-/** The window in points, as the app opens it, and the frame around it. */
-const appWindow = (JSON.parse(readFileSync(join(repo, "apps/desktop/src-tauri/tauri.conf.json"), "utf8")) as { app: { windows: { width: number; height: number }[] } }).app.windows[0]!;
+/** The frame around the window, in points. */
 const canvas = { width: 1600, height: 1000 };
 
 /** The ProRes capture, masked by the window's outline, onto the wallpaper at the capture's scale, then down to the canvas size. */
 function composite(mov: string, outline: string, mp4: string): void {
   const { width: ww, height: wh } = filmSize(mov);
-  // The window can open a little smaller than configured (1080 wide for 1100), so the scale comes from the side
-  // that kept its configured length.
-  const s = Math.max(ww / appWindow.width, wh / appWindow.height);
+  const s = ww / appWindow.width;
   const px = (n: number) => Math.round(n * s);
   const [cw, ch] = [px(canvas.width), px(canvas.height)];
   const [x, y, pad] = [Math.round((cw - ww) / 2), Math.round((ch - wh) / 2), px(100)];

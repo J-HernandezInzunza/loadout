@@ -159,7 +159,8 @@ showcase/capture --out /tmp/loadout-capture            # every story, in light a
 showcase/capture install --out /tmp/loadout-capture    # one story
 ```
 
-- **`showcase/showcase.json`** lists the stories and switches each kind of asset on or off.
+- **`showcase/showcase.json`** lists the stories, and switches each kind of asset and the zoom toward
+  clicks on or off. Zoom is off here: Loadout's pages use their full width, so it cuts text off.
 - **`showcase/stories/<id>/story.json`** holds a story's words: its title, and a caption for each scene.
   Changing them needs no new capture.
 - **`apps/desktop/flows/<id>.flow.ts`** plays the story. `scene(b, "<scene>")` marks where each scene
@@ -182,4 +183,6 @@ For each story and theme the folder gets the film (`install-light.mp4`), the win
 | `process … has no window on screen` | The window opened in another Space or behind a full-screen app. Leave full screen and record again. |
 | `no frames were captured` | The window was covered or never drew. Record again, hands off. |
 | a notification or another window in the video | Do Not Disturb, and nothing over the app's window while it records. |
+| `macOS left another app active` | Click the Loadout window's title bar; the capture goes on by itself. Otherwise its window buttons film grey. |
+| `the window is …, not 1100x760` | The display is too small for it. Pick another: `RECORD_DISPLAY=<id>` (section 2). |
 | `swiftc is needed` or `ffmpeg is needed` | Section 1, "For recording only". |

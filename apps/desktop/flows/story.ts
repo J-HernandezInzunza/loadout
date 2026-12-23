@@ -9,6 +9,8 @@ export interface Showcase {
   contract: 1;
   tool: string;
   make: { shots: boolean; demos: boolean; gifs: boolean };
+  /** whether the site zooms toward each click */
+  zoom: boolean;
   themes: Theme[];
   stories: string[];
 }

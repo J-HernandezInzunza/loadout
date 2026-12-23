@@ -4,21 +4,18 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { linger, read, scene, shot } from "./recording.ts";
+import { bringIntoView, linger, read, scene, shot } from "./recording.ts";
 
 describe("install a skill", () => {
-  it("previews what goes where, then installs test-first", async () => {
-    // test-first is below the fold, so the recording opens on the list already scrolled to it.
-    const app = await freshApp(async (b) => {
-      const row = await b.$('[aria-label="Open test-first"]');
-      await row.waitForExist({ timeout: 15_000 });
-      await row.scrollIntoView({ block: "center" });
-    });
+  it("previews what goes where, installs test-first, then finds it installed in the list", async () => {
+    // The recording opens on the top of the list, once it's there.
+    const app = await freshApp((b) => b.$('[aria-label="Open test-first"]').waitForExist({ timeout: 15_000 }));
     const b = app.browser;
     const dest = join(app.home, ".claude/skills/test-first/SKILL.md");
 
     await scene(b, "browse");
     await press(b, "Open test-first");
+    await scene(b, "source");
     await linger(read.page);
     await press(b, "Install and set up");
     await sees(b, "Nothing has been written yet");
@@ -30,6 +27,13 @@ describe("install a skill", () => {
     await press(b, "Install test-first");
     await sees(b, "Installed 1 item");
     await scene(b, "installed");
+    await linger(read.glance);
     expect(existsSync(dest)).toBe(true);
+
+    await press(b, "Done");
+    const row = await b.$('//li[contains(@class, "entry-list__row")][.//span[normalize-space(.)="test-first"]][.//span[contains(@class, "entry-list__status")][normalize-space(.)="installed"]]');
+    await row.waitForExist({ timeout: 15_000, timeoutMsg: "the list doesn't show test-first as installed" });
+    await bringIntoView(b, row);
+    await scene(b, "listed");
   });
 });

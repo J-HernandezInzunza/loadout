@@ -6,7 +6,7 @@ import { createLibrary } from "@loadout/core";
 import { onTestFinished } from "vitest";
 import { remote } from "webdriverio";
 import { initProfile, profileHost, profileLayout, seedProfile, setProfileSecret, startApp } from "./profile.ts";
-import { pointAt, recording, settle, startRecording } from "./recording.ts";
+import { bringIntoView, pointAt, recording, settle, startRecording } from "./recording.ts";
 import { flowsToken } from "./token.ts";
 
 const port = 4445;
@@ -73,7 +73,7 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
     // In record mode (npm run record), the recorder films from here until close.
-    stopRecording = await startRecording(session, app.pid!, () => invoke(session, "plugin:window|set_focus", { label: "main" }));
+    stopRecording = await startRecording(session, app.pid!, (command) => invoke(session, `plugin:window|${command}`, { label: "main" }));
   } catch (e) {
     await browser?.deleteSession().catch(() => {});
     await stop(app);
@@ -162,7 +162,11 @@ export const button = (browser: Browser, name: string) =>
 /** Waits for a button, then clicks it; recording, the cursor travels there first. */
 export async function press(browser: Browser, name: string): Promise<void> {
   const el = await button(browser, name);
-  await el.waitForClickable({ timeout: 15_000, timeoutMsg: `no clickable button "${name}"` });
+  const wait = { timeout: 15_000, timeoutMsg: `no clickable button "${name}"` };
+  await el.waitForExist(wait);
+  // Before asking whether it's clickable, which scrolls to it at once.
+  await bringIntoView(browser, el);
+  await el.waitForClickable(wait);
   await pointAt(browser, el);
   await el.click();
   await settle();

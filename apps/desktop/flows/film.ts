@@ -1,10 +1,12 @@
 // What `npm run record` and `showcase/capture` share: the recorder, the debug app, and playing a flow while it's filmed.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const repo = fileURLToPath(new URL("../../..", import.meta.url));
+/** The window in points, as the app is configured to open it. */
+export const appWindow = (JSON.parse(readFileSync(join(repo, "apps/desktop/src-tauri/tauri.conf.json"), "utf8")) as { app: { windows: { width: number; height: number }[] } }).app.windows[0]!;
 const flows = fileURLToPath(new URL(".", import.meta.url));
 const recorder = join(repo, "apps/desktop/demo/.bin/recorder");
 const recorderSource = join(flows, "recorder/recorder.swift");

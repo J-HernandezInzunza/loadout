@@ -3,6 +3,7 @@
   "summary": "See what goes where before anything is written",
   "scenes": [
     { "id": "browse", "caption": "Pick a skill from your team's catalog" },
+    { "id": "source", "caption": "Check where it comes from" },
     {
       "id": "preview",
       "caption": "See every change before anything is written",
@@ -11,6 +12,7 @@
         "alt": "The install preview for a skill named test-first, listing its source, commit and destination, before anything is written."
       }
     },
-    { "id": "installed", "caption": "One click puts it in place" }
+    { "id": "installed", "caption": "One click puts it in place" },
+    { "id": "listed", "caption": "The list shows it's installed" }
   ]
 }
