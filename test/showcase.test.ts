@@ -45,4 +45,9 @@ describe("cueSheet", () => {
     const { cues } = cueSheet({ ...raw, cues: [{ at: 12_000, click: { x: 550, y: 352 } }] }, film);
     expect(cues).toEqual([{ t: 2, click: { x: 0.5, y: 0.5 } }]);
   });
+
+  it("places what the pointer only shows the same way", () => {
+    const { cues } = cueSheet({ ...raw, cues: [{ at: 12_000, point: { x: 275, y: 162 } }] }, film);
+    expect(cues).toEqual([{ t: 2, point: { x: 0.25, y: 0.25 } }]);
+  });
 });

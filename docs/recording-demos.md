@@ -70,9 +70,10 @@ Done when it reports 3 passed.
 ## 2. Record a video
 
 1. Quit every Loadout, the installed one too (Cmd-Q, not just the window).
-2. Turn on Do Not Disturb, move the mouse to the edge of the screen and keep your hands off it while it
-   runs: the recorder films the window's region of the screen, so a notification or a window dragged over
-   it ends up in the video, and so does the highlight on whatever the mouse is resting on.
+2. Turn on Do Not Disturb, and keep your hands off the mouse while it runs: the recorder films the
+   window's region of the screen, so a notification or a window dragged over it ends up in the video. It
+   moves the mouse up to the menu bar while a flow plays, so nothing in the app is highlighted, and puts
+   it back after.
 3. Run one flow:
 
    ```bash
@@ -168,7 +169,7 @@ showcase/capture install --out /tmp/loadout-capture    # one story
   starts and `shot("<name>")` a moment to keep as a screenshot. A test checks they match `story.json`.
 
 For each story and theme the folder gets the film (`install-light.mp4`), the window's outline, a cue sheet
-(`install-light.cues.json`: when each scene starts and where each click lands) and its shots, plus
+(`install-light.cues.json`: when each scene starts, and where the pointer goes and clicks) and its shots, plus
 `manifest.json` saying which version and commit they show.
 
 ## Troubleshooting

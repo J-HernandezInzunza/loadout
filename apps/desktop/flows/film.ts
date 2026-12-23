@@ -33,7 +33,7 @@ export function prepare(): void {
   need("ffmpeg", "brew install ffmpeg");
   buildRecorder();
   execFileSync("npm", ["run", "app:build:debug"], { cwd: repo, stdio: "inherit" });
-  console.log("\nRecording: turn on Do Not Disturb, since anything drawn over the window is filmed. Move the mouse to the edge of the screen and leave it there: the app highlights what's under it.\n");
+  console.log("\nRecording: turn on Do Not Disturb, since anything drawn over the window is filmed, and leave the mouse alone. It goes to the menu bar while a flow plays, and comes back after.\n");
 }
 
 export interface Take {
@@ -50,11 +50,14 @@ export function film(flow: string, out: string, name: string, env: Record<string
   const take = { mov: join(out, `${name}.mov`), outline: join(out, `${name}.mask.png`), cues: join(out, `${name}.raw.json`) };
   mkdirSync(out, { recursive: true });
   discard(take);
+  // Out of the way before the app opens, since the app highlights whatever is under the mouse.
+  const mouse = execFileSync(recorder, ["mouse"], { encoding: "utf8" }).trim().split(" ");
   const run = spawnSync("npx", ["vitest", "run", "--config", join(flows, "vitest.config.ts"), `${flow}.flow.ts`], {
     cwd: repo,
     stdio: "inherit",
     env: { ...process.env, ...env, RECORD_STORY: flow, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder },
   });
+  execFileSync(recorder, ["mouse", ...mouse]);
   if (run.status !== 0) process.exit(run.status ?? 1);
   return take;
 }

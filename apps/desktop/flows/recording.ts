@@ -138,11 +138,11 @@ interface Placed {
   getSize(): Promise<{ width: number; height: number }>;
 }
 
-/** Scrolls an element smoothly into view and waits for it to stop, since a click would jump there. */
-export async function bringIntoView(browser: Browser, el: Placed): Promise<void> {
+/** Scrolls an element smoothly into view, or to the middle of it, and waits for it to stop: a click would jump there. */
+export async function bringIntoView(browser: Browser, el: Placed, block: "nearest" | "center" = "nearest"): Promise<void> {
   if (!recording) return;
-  await browser.execute(async (el: HTMLElement) => {
-    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  await browser.execute(async (el: HTMLElement, block: "nearest" | "center") => {
+    el.scrollIntoView({ behavior: "smooth", block });
     let top = NaN;
     for (let still = 0; still < 6; ) {
       await new Promise(requestAnimationFrame);
@@ -150,7 +150,27 @@ export async function bringIntoView(browser: Browser, el: Placed): Promise<void>
       still = now === top ? still + 1 : 0;
       top = now;
     }
-  }, el as unknown as HTMLElement);
+  }, el as unknown as HTMLElement, block);
+}
+
+async function glide(browser: Browser, x: number, y: number): Promise<void> {
+  if (!capturing) {
+    await raise(browser);
+    await browser.execute((x: number, y: number) => {
+      document.getElementById("__record_cursor")!.style.transform = `translate(${x - 2}px, ${y - 2}px)`;
+    }, x, y);
+  }
+  await pause(timing.glide);
+}
+
+/** Glides the cursor to just under an element, to show it without covering it. */
+export async function pointUnder(browser: Browser, el: Placed): Promise<void> {
+  if (!recording) return;
+  const { x, y } = await el.getLocation();
+  const { width, height } = await el.getSize();
+  const under = { x: x + width / 2, y: y + height + 2 };
+  await glide(browser, under.x, under.y);
+  if (capturing) cue({ point: under });
 }
 
 /** Glides the cursor to the element's centre, rings it, and leaves the click to the caller; a capture notes the click. */
@@ -162,16 +182,11 @@ export async function pointAt(browser: Browser, el: Placed): Promise<void> {
   const { width, height } = await el.getSize();
   const cx = x + width / 2;
   const cy = y + height / 2;
+  await glide(browser, cx, cy);
   if (capturing) {
-    await pause(timing.glide);
     cue({ click: { x: cx, y: cy } });
     return;
   }
-  await raise(browser);
-  await browser.execute((cx: number, cy: number) => {
-    document.getElementById("__record_cursor")!.style.transform = `translate(${cx - 2}px, ${cy - 2}px)`;
-  }, cx, cy);
-  await pause(timing.glide);
   await browser.execute((cx: number, cy: number) => {
     const ring = document.createElement("div");
     Object.assign(ring.style, { position: "absolute", left: `${cx}px`, top: `${cy}px`, width: "34px", height: "34px", borderRadius: "50%", background: "rgba(37,99,235,.45)", zIndex: "2", animation: "__record_ring 450ms ease-out forwards" });

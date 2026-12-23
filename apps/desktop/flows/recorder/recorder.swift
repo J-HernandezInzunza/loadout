@@ -7,6 +7,8 @@
 //   recorder displays               the displays as JSON: CG global frame (top-left origin), scale
 //   recorder record <pid> <out.mov> records that process's window until SIGINT or SIGTERM, then writes the
 //                                   outline to <out>.mask.png
+//   recorder mouse                  moves the mouse up into the menu bar, printing where it was as x y
+//   recorder mouse <x> <y>          moves it there
 import AppKit
 import AVFoundation
 import CoreMedia
@@ -125,8 +127,18 @@ struct Recorder {
       guard args.count == 4, let pid = Int32(args[2]) else { fail("usage: recorder record <pid> <out.mov>", 2) }
       try await record(pid: pid, to: URL(fileURLWithPath: args[3]))
 
+    case "mouse":
+      if args.count == 4, let x = Double(args[2]), let y = Double(args[3]) {
+        CGWarpMouseCursorPosition(CGPoint(x: x, y: y))
+        return
+      }
+      guard let was = CGEvent(source: nil)?.location else { fail("can't tell where the mouse is") }
+      let main = CGDisplayBounds(CGMainDisplayID())
+      CGWarpMouseCursorPosition(CGPoint(x: main.midX, y: main.minY + 2))
+      print("\(was.x) \(was.y)")
+
     default:
-      fail("usage: recorder displays | recorder record <pid> <out.mov>", 2)
+      fail("usage: recorder displays | recorder record <pid> <out.mov> | recorder mouse [<x> <y>]", 2)
     }
   }
 

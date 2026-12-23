@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { bringIntoView, linger, read, scene, shot } from "./recording.ts";
+import { bringIntoView, linger, pointUnder, read, scene, shot } from "./recording.ts";
 
 describe("install a skill", () => {
   it("previews what goes where, installs test-first, then finds it installed in the list", async () => {
@@ -14,6 +14,7 @@ describe("install a skill", () => {
     const dest = join(app.home, ".claude/skills/test-first/SKILL.md");
 
     await scene(b, "browse");
+    await bringIntoView(b, await b.$('[aria-label="Open test-first"]'), "center");
     await press(b, "Open test-first");
     await scene(b, "source");
     await linger(read.page);
@@ -33,7 +34,9 @@ describe("install a skill", () => {
     await press(b, "Done");
     const row = await b.$('//li[contains(@class, "entry-list__row")][.//span[normalize-space(.)="test-first"]][.//span[contains(@class, "entry-list__status")][normalize-space(.)="installed"]]');
     await row.waitForExist({ timeout: 15_000, timeoutMsg: "the list doesn't show test-first as installed" });
-    await bringIntoView(b, row);
+    await bringIntoView(b, row, "center");
     await scene(b, "listed");
+    await pointUnder(b, await row.$(".entry-list__status"));
+    await linger(read.glance);
   });
 });
