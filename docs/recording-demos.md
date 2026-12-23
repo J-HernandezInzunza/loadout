@@ -70,8 +70,9 @@ Done when it reports 3 passed.
 ## 2. Record a video
 
 1. Quit every Loadout, the installed one too (Cmd-Q, not just the window).
-2. Turn on Do Not Disturb, and keep your hands off the mouse while it runs: the recorder films the
-   window's region of the screen, so a notification or a window dragged over it ends up in the video.
+2. Turn on Do Not Disturb, move the mouse to the edge of the screen and keep your hands off it while it
+   runs: the recorder films the window's region of the screen, so a notification or a window dragged over
+   it ends up in the video, and so does the highlight on whatever the mouse is resting on.
 3. Run one flow:
 
    ```bash

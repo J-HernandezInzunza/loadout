@@ -33,7 +33,7 @@ export function prepare(): void {
   need("ffmpeg", "brew install ffmpeg");
   buildRecorder();
   execFileSync("npm", ["run", "app:build:debug"], { cwd: repo, stdio: "inherit" });
-  console.log("\nRecording: turn on Do Not Disturb, since anything drawn over the window is filmed, and leave the mouse alone.\n");
+  console.log("\nRecording: turn on Do Not Disturb, since anything drawn over the window is filmed. Move the mouse to the edge of the screen and leave it there: the app highlights what's under it.\n");
 }
 
 export interface Take {
