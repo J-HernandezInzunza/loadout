@@ -60,6 +60,7 @@ Release builds have no such path.
 | `flows:connect` | once: GitHub's device sign-in, keeping the token flows connect their profiles with in `~/Library/Application Support/loadout-dev/flows-github-token.json` (owner-only, outside the repo) |
 | `flows` | runs every flow in `apps/desktop/flows/` against the real app, each on a freshly seeded profile at `/tmp/loadout-demo` |
 | `record -- <flow>` | runs one flow at recording pace and writes `apps/desktop/demo/out/<flow>.mp4` |
+| `preview` | plays the stories in `showcase/` live, at the pace they're captured, without filming; `-- <story>` plays one |
 
 `showcase/capture --out <folder>` isn't an npm script: it's the command every tool on the showcase site has. It
 films the stories in `showcase/` clean, for the site to polish (`docs/recording-demos.md`, section 6).

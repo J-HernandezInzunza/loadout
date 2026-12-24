@@ -6,7 +6,7 @@ import { createLibrary } from "@loadout/core";
 import { onTestFinished } from "vitest";
 import { remote } from "webdriverio";
 import { initProfile, profileHost, profileLayout, seedProfile, setProfileSecret, startApp } from "./profile.ts";
-import { bringIntoView, filmed, pointAt, settle, startFilming } from "./on-camera.ts";
+import { bringIntoView, paced, pointAt, settle, startFilming } from "./on-camera.ts";
 import { flowsToken } from "./token.ts";
 
 const port = 4445;
@@ -66,10 +66,10 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     const session = await remote({ hostname: "127.0.0.1", port, path: "/", capabilities: {}, logLevel: "warn" });
     browser = session;
     // WebKit stops animating a window that's covered, leaving a fade-in at opacity 0, which WebDriver reads as
-    // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; a
-    // film keeps it, with the window in front.
-    if (!filmed) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
-    // A capture films each story once per theme.
+    // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; one
+    // played to be filmed or watched keeps it, with the window in front.
+    if (!paced) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
+    // A capture films each story once per theme, and a preview plays it in one.
     if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
     // When a flow is filmed, the recorder films from here until close.
@@ -159,7 +159,7 @@ export async function freshApp(before?: (browser: Browser) => Promise<unknown>):
 export const button = (browser: Browser, name: string) =>
   browser.$(`//button[normalize-space(.)=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}]`);
 
-/** Waits for a button, then clicks it; when filmed, the cursor travels there first. */
+/** Waits for a button, then clicks it, once the cursor has had time to travel there. */
 export async function press(browser: Browser, name: string): Promise<void> {
   const el = await button(browser, name);
   const wait = { timeout: 15_000, timeoutMsg: `no clickable button "${name}"` };

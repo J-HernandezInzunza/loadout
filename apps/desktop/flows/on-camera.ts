@@ -1,4 +1,4 @@
-// What a flow does while it's being filmed: hold still, glide the cursor, mark a scene. A flow runs in one of three modes:
+// What a flow does on camera: hold still, glide the cursor, mark a scene. A flow runs in one of four modes:
 //
 //   off       `npm run flows`: nothing films, so every function here does nothing and the flow runs at full speed
 //   record    `npm run record` (M16.12): plays at the pace timing.ts sets while the recorder films the app's window
@@ -6,6 +6,7 @@
 //             layer, since WebDriver's clicks move no pointer
 //   capture   `showcase/capture`: plays at the same pace, but films the app clean. Nothing is drawn in the page, and a
 //             cue sheet notes where a pointer, captions and zooms belong
+//   preview   `npm run preview`: plays exactly as a capture does, for someone watching. Nothing films it
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,10 +16,11 @@ import { appWindow } from "./film.ts";
 import { readStory } from "./story.ts";
 import { timing } from "./timing.ts";
 
-export type Mode = "off" | "record" | "capture";
+export type Mode = "off" | "record" | "capture" | "preview";
 
 const mode = (process.env.FLOW_MODE || "off") as Mode;
-export const filmed = mode !== "off";
+/** Whether the flow plays at the pace timing.ts sets, rather than at full speed. */
+export const paced = mode !== "off";
 
 const cues: RawCues["cues"] = [];
 const cue = (kind: CueKind) => cues.push({ ...kind, at: Date.now() });
@@ -113,7 +115,7 @@ interface Placed {
 
 /** Scrolls an element smoothly into view, or to the middle of it, and waits for it to stop: a click would jump there. */
 export async function bringIntoView(browser: Browser, el: Placed, block: "nearest" | "center" = "nearest"): Promise<void> {
-  if (!filmed) return;
+  if (!paced) return;
   await browser.execute(async (el: HTMLElement, block: "nearest" | "center") => {
     el.scrollIntoView({ behavior: "smooth", block });
     let top = NaN;
@@ -138,17 +140,17 @@ async function glide(browser: Browser, x: number, y: number): Promise<void> {
 
 /** Glides the cursor to just under an element, to show it without covering it. */
 export async function pointUnder(browser: Browser, el: Placed): Promise<void> {
-  if (!filmed) return;
+  if (!paced) return;
   const { x, y } = await el.getLocation();
   const { width, height } = await el.getSize();
   const under = { x: x + width / 2, y: y + height + 2 };
   await glide(browser, under.x, under.y);
-  if (mode === "capture") cue({ point: under });
+  cue({ point: under });
 }
 
 /** Glides the cursor to the element's centre, rings it, and leaves the click to the caller; a capture notes the click. */
 export async function pointAt(browser: Browser, el: Placed): Promise<void> {
-  if (!filmed) return;
+  if (!paced) return;
   await bringIntoView(browser, el);
   await pause(timing.scroll);
   const { x, y } = await el.getLocation();
@@ -156,10 +158,8 @@ export async function pointAt(browser: Browser, el: Placed): Promise<void> {
   const cx = x + width / 2;
   const cy = y + height / 2;
   await glide(browser, cx, cy);
-  if (mode === "capture") {
-    cue({ click: { x: cx, y: cy } });
-    return;
-  }
+  cue({ click: { x: cx, y: cy } });
+  if (mode !== "record") return;
   await browser.execute((cx: number, cy: number) => {
     const ring = document.createElement("div");
     Object.assign(ring.style, { position: "absolute", left: `${cx}px`, top: `${cy}px`, width: "34px", height: "34px", borderRadius: "50%", background: "rgba(37,99,235,.45)", zIndex: "2", animation: "__record_ring 450ms ease-out forwards" });
@@ -169,10 +169,10 @@ export async function pointAt(browser: Browser, el: Placed): Promise<void> {
 }
 
 /** After a click: time for the change to land on screen. */
-export const settle = () => (filmed ? pause(timing.settle) : Promise.resolve());
+export const settle = () => (paced ? pause(timing.settle) : Promise.resolve());
 
-/** A page held on screen before the next step, for one of `read`'s times; nothing when not filmed. */
-export const linger = (ms: number) => (filmed ? pause(ms) : Promise.resolve());
+/** A page held on screen before the next step, for one of `read`'s times; nothing at full speed. */
+export const linger = (ms: number) => (paced ? pause(ms) : Promise.resolve());
 
 /** A chapter card with a title and a line, over a blurred page, in record mode only. */
 export async function chapter(browser: Browser, title: string, line: string): Promise<void> {
@@ -203,7 +203,7 @@ export async function chapter(browser: Browser, title: string, line: string): Pr
  * record mode the first one shows the story's title card instead.
  */
 export async function scene(browser: Browser, id: string): Promise<void> {
-  if (!filmed) return;
+  if (!paced) return;
   const story = readStory(process.env.RECORD_STORY!);
   const index = story.scenes.findIndex((s) => s.id === id);
   if (index < 0) throw new Error(`the story has no scene "${id}": ${story.scenes.map((s) => s.id).join(", ")}`);
@@ -219,17 +219,25 @@ export async function scene(browser: Browser, id: string): Promise<void> {
 
 /** Marks a moment to keep as a screenshot: a capture pulls it from the film. */
 export async function shot(name: string): Promise<void> {
-  if (mode !== "capture") return;
+  if (!paced || mode === "record") return;
   await pause(timing.settle);
   cue({ shot: name });
 }
 
 /**
  * Stages the window and starts the recorder on the app's process; the returned stop holds the last state a moment,
- * then stops it, and in capture mode writes down the cues. When nothing films, a stop that does nothing.
+ * then stops it, and in capture mode writes down the cues. A preview holds the same first and last moments, with no
+ * recorder.
  */
 export async function startFilming(browser: Browser, appPid: number, windowCommand: WindowCommand): Promise<() => Promise<void>> {
-  if (!filmed) return async () => {};
+  if (!paced) return async () => {};
+  if (mode === "preview") {
+    await bringToFront(windowCommand);
+    await pause(timing.lead);
+    return async () => {
+      await pause(timing.tail);
+    };
+  }
   await stage(browser, windowCommand);
   if (mode === "record") await injectOverlay(browser);
   const page = await browser.execute(() => ({ width: innerWidth, height: innerHeight }));

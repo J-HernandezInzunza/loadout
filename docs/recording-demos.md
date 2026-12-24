@@ -5,11 +5,12 @@ real app, driven by a script, filmed and framed on a wallpaper: ready for the RE
 thread. CONTRIBUTING.md ("Profiles, flows and recordings") is the reference for each script; this is the
 walkthrough.
 
-Three ways to show the app:
+Four ways to show the app:
 
 | You want | Run | You get |
 |---|---|---|
 | a video of a workflow | `npm run record -- <flow>` | `apps/desktop/demo/out/<flow>.mp4`, 1600×1000 H.264 |
+| to try a change to a showcase story | `npm run preview` | the story, live, at the pace it's captured (section 6) |
 | to check a workflow still works | `npm run flows` | a pass or a failure naming the step |
 | to click through it yourself, or screen-share | `npm run app:profile -- <dir>` | the app, seeded, on a profile of its own |
 
@@ -170,6 +171,18 @@ showcase/capture install --out /tmp/loadout-capture    # one story
 - **`apps/desktop/flows/timing.ts`** is the pace: how long each page is held, and the beats around a click. A
   change here needs a new capture. How long the pointer and captions take to move is the site's
   (`showcase/film/timing.ts` there), and doesn't.
+
+**Trying a change.** To see a new pause, step or pace without capturing:
+
+```bash
+npm run preview                # every story
+npm run preview -- install     # one story
+```
+
+It plays the story once in the real app, in light, exactly as fast as a capture films it. It shows no captions or
+pointer, since the site draws those. Quit Loadout first, and leave its window in front while it plays. Changes to a
+flow or to `timing.ts` show at once. When there's no debug build, or the app's own code changed since the last one, it
+says so and builds first (about 40 s).
 
 For each story and theme the folder gets the film (`install-light.mp4`), the window's outline, a cue sheet
 (`install-light.cues.json`: when each scene starts, and where the pointer goes and clicks) and its shots, plus

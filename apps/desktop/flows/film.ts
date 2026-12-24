@@ -1,10 +1,11 @@
-// What the two commands that film share: the recorder, the debug app, and playing a flow while the recorder films it.
-// The files that film, in the order they come into play:
+// What the commands that play a flow at a pace to watch share: the recorder, the debug app, and playing a flow while the recorder films it.
+// The files, in the order they come into play:
 //
 //   record.command.ts    `npm run record`: one finished video of a flow, with a cursor, title cards and a wallpaper
 //   capture.command.ts   `showcase/capture`: the showcase's stories, clean, for the site to polish
+//   preview.command.ts   `npm run preview`: the same stories, live and not filmed, to try a change quickly
 //   film.ts              this one: runs a flow under Vitest, in a process of its own, with the recorder ready
-//   on-camera.ts         in that process: what the flow does while it's filmed, at the pace timing.ts sets
+//   on-camera.ts         in that process: what the flow does on camera, at the pace timing.ts sets
 //   recorder/            the Swift program that films the window
 //   cues.ts, story.ts    a capture's cue sheet, and the showcase's words
 import { execFileSync, spawnSync } from "node:child_process";
@@ -61,14 +62,20 @@ export function film(flow: string, out: string, name: string, mode: Mode, env: R
   discard(...Object.values(take));
   // Out of the way before the app opens, since the app highlights whatever is under the mouse.
   const mouse = execFileSync(recorder, ["mouse"], { encoding: "utf8" }).trim().split(" ");
+  const status = play(flow, mode, { ...env, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder });
+  execFileSync(recorder, ["mouse", ...mouse]);
+  if (status !== 0) process.exit(status);
+  return take;
+}
+
+/** Runs one flow under Vitest in this mode, and gives its exit status. */
+export function play(flow: string, mode: Mode, env: Record<string, string>): number {
   const run = spawnSync("npx", ["vitest", "run", "--config", join(flows, "vitest.config.ts"), `${flow}.flow.ts`], {
     cwd: repo,
     stdio: "inherit",
-    env: { ...process.env, ...env, FLOW_MODE: mode, RECORD_STORY: flow, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder },
+    env: { ...process.env, ...env, FLOW_MODE: mode, RECORD_STORY: flow },
   });
-  execFileSync(recorder, ["mouse", ...mouse]);
-  if (run.status !== 0) process.exit(run.status ?? 1);
-  return take;
+  return run.status ?? 1;
 }
 
 export function discard(...files: string[]): void {
