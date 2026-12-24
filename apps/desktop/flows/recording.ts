@@ -264,11 +264,20 @@ export async function startRecording(browser: Browser, appPid: number, windowCom
   const recorder: ChildProcess = spawn(process.env.RECORDER!, ["record", String(appPid), out], { stdio: ["ignore", "ignore", "pipe"] });
   let said = "";
   recorder.stderr!.on("data", (d: Buffer) => (said += d.toString()));
-  await pause(1000);
-  if (recorder.exitCode !== null) throw new Error(said.trim() || `the recorder quit (exit ${recorder.exitCode})`);
-  await pause(timing.lead);
   // Listened for now, since the recorder can die mid-recording, long before the stop.
   const exited = new Promise<number | null>((r) => recorder.once("exit", (code) => r(code)));
+  // The flow starts once the film has, however slowly the recorder does, or its first scene would be missing.
+  const firstFrame = () => Number(/first frame at (\d+)/.exec(said)?.[1] ?? 0);
+  const deadline = Date.now() + 10_000;
+  while (!firstFrame()) {
+    if (recorder.exitCode !== null) throw new Error(said.trim() || `the recorder quit (exit ${recorder.exitCode})`);
+    if (Date.now() > deadline) {
+      recorder.kill("SIGKILL");
+      throw new Error(`the recorder filmed nothing within 10 s: ${said.trim()}`);
+    }
+    await pause(50);
+  }
+  await pause(timing.lead);
   return async () => {
     await pause(timing.tail);
     const end = Date.now();
@@ -280,9 +289,7 @@ export async function startRecording(browser: Browser, appPid: number, windowCom
     }
     if (code !== 0) throw new Error(`the recorder failed (exit ${code}): ${said.trim()}`);
     if (!capturing) return;
-    const start = Number(/first frame at (\d+)/.exec(said)?.[1]);
-    if (!start) throw new Error(`the recorder never said when its first frame was: ${said.trim()}`);
-    const raw: RawCues = { start, end, page, cues };
+    const raw: RawCues = { start: firstFrame(), end, page, cues };
     writeFileSync(join(process.env.RECORD_OUT!, `${process.env.RECORD_NAME}.raw.json`), JSON.stringify(raw));
   };
 }

@@ -2,7 +2,7 @@
 // showcase polishes: a film, the window's outline, a cue sheet and the shots of each take, and a manifest saying
 // which version of the app they show. The shots are frames of the film, so both show the same moment.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { cueSheet, type CueSheet, type RawCues } from "./cues.ts";
@@ -37,6 +37,8 @@ const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encodi
 const { version } = JSON.parse(readFileSync(join(repo, "apps/desktop/package.json"), "utf8")) as { version: string };
 const released = git("tag", "--points-at", "HEAD").split("\n").includes(`v${version}`) && git("status", "--porcelain") === "";
 
+// It says a capture finished, so the last one's can't stay while this one runs.
+rmSync(join(out, "manifest.json"), { force: true });
 prepare();
 for (const story of stories) {
   for (const theme of showcase.themes) {
