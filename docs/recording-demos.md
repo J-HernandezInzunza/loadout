@@ -1,19 +1,37 @@
 # Recording demos
 
-How to get from a fresh clone to a demo video of Loadout, or a seeded app to show live. The videos are the
-real app, driven by a script, filmed and framed on a wallpaper: ready for the README, a website or a Slack
-thread. CONTRIBUTING.md ("Profiles, flows and recordings") is the reference for each script; this is the
-walkthrough.
+How to make, change and time Loadout's demo videos. It takes two steps:
 
-Three ways to show the app:
+1. **Record, here.** `npm run record` plays Loadout's stories in the real app and films them, plain, in light and dark.
+2. **Polish, in `tools-showcase`.** `npm run showcase -- loadout` takes what you last recorded and adds the frame,
+   captions and pointer. Every app gets the same look there, and it never films.
 
-| You want | Run | You get |
+A **story** is one demo: a script that drives the app (`apps/desktop/flows/<story>.flow.ts`) and its captions
+(`showcase/stories/<story>/story.json`). There are three: `install`, `sync` and `entry`.
+
+## The commands
+
+| Run | To | It saves |
 |---|---|---|
-| a video of a workflow | `npm run record -- <flow>` | `apps/desktop/demo/out/<flow>.mp4`, 1600×1000 H.264 |
-| to check a workflow still works | `npm run flows` | a pass or a failure naming the step |
-| to click through it yourself, or screen-share | `npm run app:profile -- <dir>` | the app, seeded, on a profile of its own |
+| `npm run record:preview` | watch the stories live, in light, at the pace they're filmed | nothing |
+| `npm run record` | film them | `showcase/recorded/<story>/`: the videos and screenshots, without captions or a pointer |
+| `npm run showcase -- loadout`, in `tools-showcase` | finish what you last recorded | `.showcase/loadout/out/<story>/` there: the finished demos and screenshots |
 
-None of them touch your real `~/.claude`, your accounts or your installed Loadout's data.
+Each takes story names at the end, for just those: `npm run record -- install`, `npm run showcase -- loadout install`.
+A new recording of a story replaces its last one and leaves the others alone. Git ignores both folders, and nothing goes
+on the site or in the README by itself. None of this touches your real `~/.claude`, your accounts or your installed
+Loadout's data.
+
+## Changing a demo
+
+| To change | Edit | Then |
+|---|---|---|
+| its steps, or how long it stays on one page (`linger`) | `apps/desktop/flows/<story>.flow.ts` | preview, record, polish |
+| the pace of every story | `apps/desktop/flows/timing.ts` | preview, record, polish |
+| its captions (up to 48 characters each) | `showcase/stories/<story>/story.json` | polish |
+| the look, or how the pointer and captions move | `showcase/film/page.css` and `timing.ts` in `tools-showcase` | polish |
+
+To add, remove or rename a scene, change it in both the flow and `story.json`, in the same order.
 
 ## 1. A new machine, once
 
@@ -65,32 +83,32 @@ doesn't expire. Revoking Loadout in GitHub's settings ends it; run `flows:connec
 npm run flows            # about 40 s; Loadout windows open and close on their own
 ```
 
-Done when it reports 3 passed.
+Done when it reports 4 passed.
 
-## 2. Record a video
+## 2. Preview and record
 
-1. Quit every Loadout, the installed one too (Cmd-Q, not just the window).
-2. Turn on Do Not Disturb, and keep your hands off the mouse while it runs: the recorder films the
-   window's region of the screen, so a notification or a window dragged over it ends up in the video.
-3. Run one flow:
+Quit every Loadout first, the installed one too (Cmd-Q, not just the window).
 
-   ```bash
-   npm run record -- install
-   ```
+**Preview.** `npm run record:preview -- install` plays the story while you watch; leave Loadout's window in front. Changes
+to a flow or to `timing.ts` show on the next run. When there's no debug build flows can use, or the app's own code
+changed since the last one, it says so and builds first (about 40 s).
 
-   It rebuilds the debug app (about 40 s), opens it on a fresh profile, moves the window to your
-   sharpest display and brings it to the front, plays the flow at a watchable pace, then composites.
+**Record.**
 
-4. It ends with `Wrote …/apps/desktop/demo/out/install.mp4 (0.5 MB)`. `apps/desktop/demo/` is
-   git-ignored, so keep the videos you like somewhere else.
+1. Turn on Do Not Disturb, and keep your hands off the mouse while it runs: the recorder films the
+   window's region of the screen, so a notification or a window dragged over it ends up in the video. It
+   moves the mouse up to the menu bar while a story plays, so nothing in the app is highlighted, and puts
+   it back after.
+2. `npm run record`, or `npm run record -- install` for one story. It rebuilds the debug app (about 40 s), then plays
+   each story twice, in light and in dark, on your sharpest display.
+3. It ends with `Recorded install, sync, entry to showcase/recorded/`. If a story fails partway, that story has no
+   finished recording until you record it again; the ones before it are kept.
 
-**The flows there are:**
+`entry` opens a real pull request on the demo repo each time it plays, and closes it at the end.
 
-| Flow | Shows | Length |
-|---|---|---|
-| `install` | opening a skill in the catalog, previewing what goes where, installing it | ~13 s |
-| `entry` | an edited copy's page: Send edits back opens a real pull request on the demo repo (closed again at the end), then Remove | ~23 s |
-| `sync` | checking for updates, finding a copy behind its source, syncing it | ~15 s |
+**What a story's folder holds**, for each theme: the film (`light.mp4`), the window's outline (`light.outline.png`), its
+cue sheet (`light.cues.json`: when each scene starts, and where the pointer goes and clicks) and its screenshots
+(`install-light.png`). `manifest.json` says which version and commit were filmed, and when.
 
 **Another display:** the recorder picks the sharpest display (a Retina one over an external monitor).
 To choose, list them and pass an ID:
@@ -99,10 +117,6 @@ To choose, list them and pass an ID:
 apps/desktop/demo/.bin/recorder displays     # after the first recording has built it
 RECORD_DISPLAY=<id> npm run record -- install
 ```
-
-**What the video looks like:** the window keeps its real title bar and buttons, framed on a gradient
-wallpaper with a shadow; a cursor glides to each button before it's clicked, and a title card marks each
-stage (`chapter()` in the flow). The cursor and cards are drawn in the page, and only while recording.
 
 ## 3. Show it live
 
@@ -119,28 +133,33 @@ locally, behind its source, switched off, pinned, installed by hand, and not ins
 that talks to GitHub, connect it in the app first (sidebar → GitHub → Connect). Delete the folder to
 start over.
 
-## 4. A new flow
+## 4. A new story
 
 The easiest way is to ask an agent in this repo: the `flows` skill (`.claude/skills/flows/SKILL.md`)
 knows the seeded states, the helpers and the cleanup rules. Describe the steps as a user would do them,
-for example "open Sync, check for updates, sync release-notes", and ask for a flow. It writes
-`apps/desktop/flows/<name>.flow.ts`, runs it twice, and offers to record it.
+for example "open Sync, check for updates, sync release-notes", and ask for a story.
 
-By hand: copy `install.flow.ts`. A flow is a Vitest test; `freshApp()` opens the app and cleans up after
-it, `press(b, "Button text")` clicks, `sees(b, "text")` waits for something on screen, and
-`chapter(b, title, line)` adds a title card. Anything it does outside the profile (a pull request, a
-branch) it must undo, as `entry.flow.ts` does.
+By hand:
+
+1. Copy `install.flow.ts` to `apps/desktop/flows/<story>.flow.ts`. A flow is a Vitest test; `freshApp()` opens the app
+   and cleans up after it, `press(b, "Button text")` clicks, `sees(b, "text")` waits for something on screen,
+   `scene("<scene>")` marks where a scene starts, and `shot("<name>")` keeps a screenshot. Anything it does outside the
+   profile (a pull request, a branch) it must undo, as `entry.flow.ts` does.
+2. Write `showcase/stories/<story>/story.json`: a title, a caption for each scene, and a name and description for each
+   screenshot. `showcase/README.md` in `tools-showcase` explains every field.
+3. Add the story to `showcase/showcase.json`, which also switches screenshots, demos and the zoom toward clicks on or
+   off. Zoom is off here: Loadout's pages use their full width, so it cuts text off.
+
+A flow doesn't have to be a story: `frontmatter.flow.ts` only checks the app. `npm run flows` runs them all at full
+speed, and saves nothing.
 
 ## 5. Using the videos
 
-- **README or a GitHub comment:** drag the `.mp4` into the editor on github.com. GitHub uploads it and
-  puts a link in the text that renders as a player. These videos are around 1 MB, well under GitHub's
-  limit.
-- **A website:** the files are H.264 with fast start, so a plain
-  `<video src="install.mp4" autoplay muted loop playsinline>` plays them in any browser.
+- **README or a GitHub comment:** drag the finished `.mp4` from `tools-showcase` into the editor on github.com. GitHub
+  uploads it and puts a link in the text that renders as a player.
 - **Slack and the rest:** they're ordinary MP4s.
 
-A video shows whatever the app looks like when you record it. After a UI change, record again.
+A video shows whatever the app looked like when you recorded it. After a UI change, record again.
 
 ## Troubleshooting
 
@@ -155,4 +174,6 @@ A video shows whatever the app looks like when you record it. After a UI change,
 | `process … has no window on screen` | The window opened in another Space or behind a full-screen app. Leave full screen and record again. |
 | `no frames were captured` | The window was covered or never drew. Record again, hands off. |
 | a notification or another window in the video | Do Not Disturb, and nothing over the app's window while it records. |
+| `macOS left another app active` | Click the Loadout window's title bar; the recording goes on by itself. Otherwise its window buttons film grey. |
+| `the window is …, not 1100x760` | The display is too small for it. Pick another: `RECORD_DISPLAY=<id>` (section 2). |
 | `swiftc is needed` or `ffmpeg is needed` | Section 1, "For recording only". |

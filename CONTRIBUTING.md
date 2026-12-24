@@ -44,8 +44,9 @@ writes Windows, iOS and Android sets, which this Mac-only app doesn't use.
 
 ## Profiles, flows and recordings
 
-New here, or want a demo video? `docs/recording-demos.md` walks through it from a fresh clone: setup,
-recording, showing the app live, writing a flow, and troubleshooting.
+New here, or want a demo video? `docs/recording-demos.md` opens with what each command saves and what to run
+after a change, then walks through it from a fresh clone: setup, recording, showing the app live, writing a
+story, and troubleshooting.
 
 A profile is a folder whose `home/` the debug app runs with as `HOME`. The app's `.claude` and app data
 follow `HOME`, so a profile never touches your real ones (`docs/spec/spikes.md` S17). Its tokens don't go
@@ -59,7 +60,8 @@ Release builds have no such path.
 | `app:profile -- <dir>` | builds that, makes and seeds `<dir>` the first time from the demo repo (`J-HernandezInzunza/loadout-demo`), then opens the app on it |
 | `flows:connect` | once: GitHub's device sign-in, keeping the token flows connect their profiles with in `~/Library/Application Support/loadout-dev/flows-github-token.json` (owner-only, outside the repo) |
 | `flows` | runs every flow in `apps/desktop/flows/` against the real app, each on a freshly seeded profile at `/tmp/loadout-demo` |
-| `record -- <flow>` | runs one flow at recording pace and writes `apps/desktop/demo/out/<flow>.mp4` |
+| `record:preview` | plays the stories in `showcase/` live, at the pace they're filmed, and saves nothing; `-- <story>` plays one |
+| `record` | films them, in light and dark, into `showcase/recorded/` for `tools-showcase` to polish; `-- <story>` films one |
 
 The seeded machine has a copy in each state the app draws. Seeding force-pushes the demo repo's
 `demo-stale` branch between its two tags, so `release-notes` reads behind its source, and the
@@ -74,8 +76,8 @@ Recording needs ffmpeg (`brew install ffmpeg`), Swift from the Command Line Tool
 `apps/desktop/flows/recorder/` is compiled on first use), and Screen Recording permission for your
 terminal app. It films the region of the app's window, which it moves to your sharpest display and brings
 to the front (`RECORD_DISPLAY=<id>` picks another), so turn on Do Not Disturb and leave the mouse alone:
-whatever is drawn over that region is recorded. A flow marks its steps with `chapter()`, which shows a
-card only while recording; the cursor is drawn in the page, gliding to each button `press()` clicks.
+whatever is drawn over that region is recorded. Nothing is drawn on the app: `tools-showcase` adds the
+pointer and captions, from the times and places the flow notes.
 
 ## The gate: `npm run check`
 

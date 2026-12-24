@@ -7,7 +7,8 @@ description: Run, record or write a Loadout flow, a script that drives the real 
 
 A **flow** is `apps/desktop/flows/<name>.flow.ts`: one workflow, driven in the real debug app over WebDriver
 on a freshly seeded profile at `/tmp/loadout-demo`. The same file verifies the workflow and, under
-`npm run record`, films it. CONTRIBUTING.md ("Profiles, flows and recordings") explains the setup.
+`npm run record`, films it when it is also a **story**: a demo the showcase site uses, listed in
+`showcase/showcase.json`, with its captions in `showcase/stories/<name>/story.json`. CONTRIBUTING.md ("Profiles, flows and recordings") explains the setup.
 
 ## Before any run
 
@@ -31,11 +32,12 @@ timeout names the button or text it waited for. To see what the page showed inst
 
 1. Ask the user to turn on Do Not Disturb and leave the mouse alone: the recorder films whatever is
    drawn over the window's region.
-2. `npm run record -- <name>`. It rebuilds the debug app each time (about 40 s), and needs ffmpeg, Swift
+2. `npm run record -- <story>`. It rebuilds the debug app each time (about 40 s), and needs ffmpeg, Swift
    from the Command Line Tools and Screen Recording permission for the terminal app, saying which is
    missing.
 
-Done when it prints `Wrote …/apps/desktop/demo/out/<name>.mp4 (… MB)`; give the user that path.
+Done when it prints `Recorded <story> to showcase/recorded/`. The captions and pointer are added in `tools-showcase`:
+`docs/recording-demos.md` says how, and which command to run after which change.
 
 ## Write
 
@@ -50,18 +52,20 @@ Done when it prints `Wrote …/apps/desktop/demo/out/<name>.mp4 (… MB)`; give 
    `text-transform: uppercase` label reads in capitals on the page.
 3. Copy the shape of `install.flow.ts`: `const app = await freshApp()` opens the app on a fresh profile,
    and closes it and removes the profile when the test ends, however it ends. Steps use the helpers in
-   `app.ts` and `recording.ts`:
+   `app.ts` and `on-camera.ts`:
    - `press(b, name)`: a button by its text or `aria-label` (a list row's is `Open <entry>`). It finds
      buttons only, so a heading of the same text never matches.
    - Any other control (a checkbox, a select): find it with `b.$(…)` and `waitForClickable`, then
      `pointAt(b, el)`, click, `settle()`, so recordings show the cursor reach it.
    - `sees(b, text)`: waits for text anywhere on the page, the Commands log included. To show something
      is in one list, read that list's element text instead.
-   - `chapter(b, title, line)`: a card in recordings, nothing otherwise; one per stage of the workflow.
+   - In a story, `scene(id)` marks where each scene in `story.json` starts, `shot(name)` a moment to keep as a
+     screenshot, and `linger(read.…)` holds a page long enough to read. `npm run record:preview -- <story>` plays it
+     at the pace it's filmed, and saves nothing.
    - What the app wrote, checked on disk under `app.home`, the profile's home.
 4. Undo anything the flow does outside the profile, in hooks that run however the test ends, and sweep
    what an interrupted run left before starting: `entry.flow.ts` closes the pull requests it opens on the
    demo repo and deletes their branches (`sweep`, in `beforeAll` and `afterEach`).
 5. Run it twice in a row (Run, above).
 
-Done when both runs pass and nothing it opened is left open. Then offer to record it.
+Done when both runs pass and nothing it opened is left open. Then offer to record it, if it's a story.
