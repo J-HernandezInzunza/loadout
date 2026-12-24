@@ -62,7 +62,7 @@ final class Writer: NSObject, SCStreamOutput, @unchecked Sendable {
       guard writer.startWriting() else { return }
       writer.startSession(atSourceTime: sb.presentationTimeStamp)
       started = true
-      // A capture times its cues from the first frame (on-camera.ts): when it was drawn, not when it got here.
+      // The cues are timed from the first frame (on-camera.ts): when it was drawn, not when it got here.
       let delay = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), sb.presentationTimeStamp).seconds
       say("first frame at \(Int((Date().timeIntervalSince1970 - delay) * 1000))")
     }

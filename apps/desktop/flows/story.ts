@@ -9,6 +9,8 @@ export interface Showcase {
   contract: 1;
   tool: string;
   make: { shots: boolean; demos: boolean; gifs: boolean };
+  /** the command that records, for the site to name when there is no recording */
+  record: string;
   /** whether the site zooms toward each click */
   zoom: boolean;
   themes: Theme[];
@@ -23,7 +25,6 @@ export interface Scene {
 
 export interface Story {
   title: string;
-  summary: string;
   scenes: Scene[];
 }
 
@@ -31,3 +32,12 @@ const read = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(ne
 
 export const readShowcase = () => read("showcase.json") as Showcase;
 export const readStory = (id: string) => read(`stories/${id}/story.json`) as Story;
+
+/** The stories named on the command line, or all of them; exits with how to call the script when one doesn't exist. */
+export function askedStories(script: string): string[] {
+  const { stories } = readShowcase();
+  const asked = process.argv.slice(2);
+  if (asked.every((id) => stories.includes(id))) return asked.length ? asked : stories;
+  console.error(`usage: npm run ${script} [-- <story> ...]   (stories: ${stories.join(", ")})`);
+  process.exit(1);
+}

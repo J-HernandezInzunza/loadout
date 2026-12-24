@@ -1,6 +1,5 @@
 {
   "title": "Install a skill",
-  "summary": "See what goes where before anything is written",
   "scenes": [
     { "id": "browse", "caption": "Pick a skill from your team's catalog" },
     { "id": "source", "caption": "Check where it comes from" },

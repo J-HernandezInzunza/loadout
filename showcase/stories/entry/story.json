@@ -1,0 +1,11 @@
+{
+  "title": "Send your edits back",
+  "scenes": [
+    { "id": "list", "caption": "Open the skill you've been editing" },
+    { "id": "edited", "caption": "Loadout can tell your copy has changed" },
+    { "id": "review", "caption": "Check exactly what you'd send back" },
+    { "id": "sent", "caption": "Your edits become a pull request" },
+    { "id": "remove", "caption": "Remove your copy whenever you like" },
+    { "id": "removed", "caption": "The catalog keeps it for next time" }
+  ]
+}

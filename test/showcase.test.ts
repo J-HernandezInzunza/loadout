@@ -1,6 +1,6 @@
-// The showcase contract (showcase/): the site films the stories listed there and reads their words, so each needs a
+// The showcase contract (showcase/): the stories listed there are filmed here, and the site shows their words, so each needs a
 // flow that plays its scenes, and a caption and alt text for everything shown.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { cueSheet } from "../apps/desktop/flows/cues.ts";
@@ -10,8 +10,9 @@ const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const showcase = readShowcase();
 
 describe("showcase/", () => {
-  it("has a capture command that can be run", () => {
-    expect(statSync(path("showcase/capture")).mode & 0o111).not.toBe(0);
+  it("names a record command that exists", () => {
+    const { scripts } = JSON.parse(readFileSync(path("package.json"), "utf8")) as { scripts: Record<string, string> };
+    expect(Object.keys(scripts).map((name) => `npm run ${name}`)).toContain(showcase.record);
   });
 
   it.each(showcase.stories)("the %s story is played by its flow, scene by scene", (id) => {
@@ -20,13 +21,13 @@ describe("showcase/", () => {
     const source = readFileSync(flow, "utf8");
     const played = (call: RegExp) => [...source.matchAll(call)].map((m) => m[1]);
     const { scenes } = readStory(id);
-    expect(played(/\bscene\(b, "([^"]+)"\)/g)).toEqual(scenes.map((s) => s.id));
+    expect(played(/\bscene\("([^"]+)"\)/g)).toEqual(scenes.map((s) => s.id));
     expect(played(/\bshot\("([^"]+)"\)/g)).toEqual(scenes.flatMap((s) => (s.shot ? [s.shot.name] : [])));
   });
 
   it.each(showcase.stories)("the %s story has every word the site shows", (id) => {
-    const { title, summary, scenes } = readStory(id);
-    const words = [title, summary, ...scenes.flatMap((s) => [s.caption, ...(s.shot ? [s.shot.alt] : [])])];
+    const { title, scenes } = readStory(id);
+    const words = [title, ...scenes.flatMap((s) => [s.caption, ...(s.shot ? [s.shot.alt] : [])])];
     expect(words.filter((w) => !w?.trim())).toEqual([]);
   });
 });

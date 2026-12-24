@@ -1,27 +1,23 @@
-// What the commands that play a flow at a pace to watch share: the recorder, the debug app, and playing a flow while the recorder films it.
-// The files, in the order they come into play:
+// What recording and previewing share: playing a flow, and filming it while it plays. The files, in the order they come
+// into play:
 //
-//   record.command.ts           `npm run record`: one finished video of a flow, with a cursor, title cards and a wallpaper
-//   capture.command.ts          `showcase/capture`: the showcase's stories, clean, for the site to polish
-//   record-preview.command.ts   `npm run record:preview`: the same stories, live and not filmed, to try a change quickly
+//   record.command.ts           `npm run record`: films the showcase's stories, for the site to finish
+//   record-preview.command.ts   `npm run record:preview`: plays them live and saves nothing, to try a change
 //   film.ts                     this one: runs a flow under Vitest, in a process of its own, with the recorder ready
 //   on-camera.ts                in that process: what the flow does on camera, at the pace timing.ts sets
 //   recorder/                   the Swift program that films the window
-//   cues.ts, story.ts           a capture's cue sheet, and the showcase's words
+//   cues.ts, story.ts           the film's cue sheet, and the showcase's words
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Mode } from "./on-camera.ts";
+import type { Theme } from "./story.ts";
 
 export const repo = fileURLToPath(new URL("../../..", import.meta.url));
-/** The window in points, as the app is configured to open it. */
-export const appWindow = (JSON.parse(readFileSync(join(repo, "apps/desktop/src-tauri/tauri.conf.json"), "utf8")) as { app: { windows: { width: number; height: number }[] } }).app.windows[0]!;
 const flows = fileURLToPath(new URL(".", import.meta.url));
 const recorder = join(repo, "apps/desktop/demo/.bin/recorder");
 const recorderSource = join(flows, "recorder/recorder.swift");
-
-export const flowNames = () => readdirSync(flows).filter((f) => f.endsWith(".flow.ts")).map((f) => f.replace(".flow.ts", ""));
 
 function need(program: string, hint: string): void {
   if (spawnSync("which", [program]).status !== 0) throw new Error(`${program} is needed: ${hint}`);
@@ -51,20 +47,23 @@ export interface Take {
   mov: string;
   /** a still of the window alone, whose transparency is its outline */
   outline: string;
-  /** a capture's cues, as the flow noted them */
+  /** the cues, as the flow noted them */
   cues: string;
 }
 
-/** Plays one flow while the recorder films it, as `<out>/<name>.*`; exits when the flow fails. */
-export function film(flow: string, out: string, name: string, mode: Mode, env: Record<string, string> = {}): Take {
-  const take = { mov: join(out, `${name}.mov`), outline: join(out, `${name}.outline.png`), cues: join(out, `${name}.raw.json`) };
-  mkdirSync(out, { recursive: true });
-  discard(...Object.values(take));
+/** Plays one story in one theme while the recorder films it, into `<folder>/<theme>.*`; exits when the flow fails. */
+export function film(story: string, theme: Theme, folder: string): Take {
+  mkdirSync(folder, { recursive: true });
+  const to = join(folder, theme);
+  const take = { mov: `${to}.mov`, outline: `${to}.outline.png`, cues: `${to}.raw.json` };
   // Out of the way before the app opens, since the app highlights whatever is under the mouse.
   const mouse = execFileSync(recorder, ["mouse"], { encoding: "utf8" }).trim().split(" ");
-  const status = play(flow, mode, { ...env, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder });
+  const status = play(story, "record", { RECORD_THEME: theme, RECORD_TO: to, RECORDER: recorder });
   execFileSync(recorder, ["mouse", ...mouse]);
-  if (status !== 0) process.exit(status);
+  if (status !== 0) {
+    discard(take);
+    process.exit(status);
+  }
   return take;
 }
 
@@ -78,8 +77,9 @@ export function play(flow: string, mode: Mode, env: Record<string, string>): num
   return run.status ?? 1;
 }
 
-export function discard(...files: string[]): void {
-  for (const file of files) rmSync(file, { force: true });
+/** Deletes what a take only needed until it was developed. The film alone runs to gigabytes. */
+export function discard({ mov, cues }: Take): void {
+  for (const file of [mov, cues]) rmSync(file, { force: true });
 }
 
 export function filmSize(mov: string): { width: number; height: number } {

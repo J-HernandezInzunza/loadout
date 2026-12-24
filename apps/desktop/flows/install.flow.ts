@@ -14,21 +14,21 @@ describe("install a skill", () => {
     const b = app.browser;
     const dest = join(app.home, ".claude/skills/test-first/SKILL.md");
 
-    await scene(b, "browse");
+    await scene("browse");
     await bringIntoView(b, await b.$('[aria-label="Open test-first"]'), "center");
     await press(b, "Open test-first");
-    await scene(b, "source");
+    await scene("source");
     await linger(read.page);
     await press(b, "Install and set up");
     await sees(b, "Nothing has been written yet");
     expect(existsSync(dest)).toBe(false);
-    await scene(b, "preview");
+    await scene("preview");
     await shot("install");
     await linger(read.review);
 
     await press(b, "Install test-first");
     await sees(b, "Installed 1 item");
-    await scene(b, "installed");
+    await scene("installed");
     await linger(read.glance);
     expect(existsSync(dest)).toBe(true);
 
@@ -36,8 +36,8 @@ describe("install a skill", () => {
     const row = await b.$('//li[contains(@class, "entry-list__row")][.//span[normalize-space(.)="test-first"]][.//span[contains(@class, "entry-list__status")][normalize-space(.)="installed"]]');
     await row.waitForExist({ timeout: 15_000, timeoutMsg: "the list doesn't show test-first as installed" });
     await bringIntoView(b, row, "center");
-    await scene(b, "listed");
-    await pointUnder(b, await row.$(".entry-list__status"));
+    await scene("listed");
+    await pointUnder(await row.$(".entry-list__status"));
     await linger(read.glance);
   });
 });

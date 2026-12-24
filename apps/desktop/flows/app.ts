@@ -69,7 +69,7 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; one
     // played to be filmed or watched keeps it, with the window in front.
     if (!paced) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
-    // A capture films each story once per theme, and a preview plays it in one.
+    // A recording films each story once per theme, and a preview plays it in one.
     if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
     // When a flow is filmed, the recorder films from here until close.

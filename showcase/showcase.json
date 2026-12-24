@@ -1,8 +1,9 @@
 {
   "contract": 1,
   "tool": "loadout",
+  "record": "npm run record",
   "make": { "shots": true, "demos": true, "gifs": false },
   "zoom": false,
   "themes": ["light", "dark"],
-  "stories": ["install"]
+  "stories": ["install", "sync", "entry"]
 }
