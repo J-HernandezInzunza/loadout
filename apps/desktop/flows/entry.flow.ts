@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { demoRepo } from "@loadout/sandbox";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { chapter } from "./recording.ts";
+import { chapter } from "./on-camera.ts";
 import { flowsToken } from "./token.ts";
 
 /** The branches Send edits back pushes for code-review. */

@@ -1,7 +1,7 @@
 // An entry's frontmatter on its page: read from the installed copy without asking, fetched from the source on request.
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { chapter } from "./recording.ts";
+import { chapter } from "./on-camera.ts";
 
 describe("an entry's frontmatter", () => {
   it("shows release-notes' from its installed copy, and loads test-first's from its source", async () => {

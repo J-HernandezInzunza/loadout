@@ -1,8 +1,17 @@
-// What `npm run record` and `showcase/capture` share: the recorder, the debug app, and playing a flow while it's filmed.
+// What the two commands that film share: the recorder, the debug app, and playing a flow while the recorder films it.
+// The files that film, in the order they come into play:
+//
+//   record.command.ts    `npm run record`: one finished video of a flow, with a cursor, title cards and a wallpaper
+//   capture.command.ts   `showcase/capture`: the showcase's stories, clean, for the site to polish
+//   film.ts              this one: runs a flow under Vitest, in a process of its own, with the recorder ready
+//   on-camera.ts         in that process: what the flow does while it's filmed, at the pace timing.ts sets
+//   recorder/            the Swift program that films the window
+//   cues.ts, story.ts    a capture's cue sheet, and the showcase's words
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Mode } from "./on-camera.ts";
 
 export const repo = fileURLToPath(new URL("../../..", import.meta.url));
 /** The window in points, as the app is configured to open it. */
@@ -39,31 +48,31 @@ export function prepare(): void {
 export interface Take {
   /** the ProRes film, whose frames come only when the window changes */
   mov: string;
-  /** a still whose transparency is the window's outline */
+  /** a still of the window alone, whose transparency is its outline */
   outline: string;
   /** a capture's cues, as the flow noted them */
   cues: string;
 }
 
 /** Plays one flow while the recorder films it, as `<out>/<name>.*`; exits when the flow fails. */
-export function film(flow: string, out: string, name: string, env: Record<string, string>): Take {
-  const take = { mov: join(out, `${name}.mov`), outline: join(out, `${name}.mask.png`), cues: join(out, `${name}.raw.json`) };
+export function film(flow: string, out: string, name: string, mode: Mode, env: Record<string, string> = {}): Take {
+  const take = { mov: join(out, `${name}.mov`), outline: join(out, `${name}.outline.png`), cues: join(out, `${name}.raw.json`) };
   mkdirSync(out, { recursive: true });
-  discard(take);
+  discard(...Object.values(take));
   // Out of the way before the app opens, since the app highlights whatever is under the mouse.
   const mouse = execFileSync(recorder, ["mouse"], { encoding: "utf8" }).trim().split(" ");
   const run = spawnSync("npx", ["vitest", "run", "--config", join(flows, "vitest.config.ts"), `${flow}.flow.ts`], {
     cwd: repo,
     stdio: "inherit",
-    env: { ...process.env, ...env, RECORD_STORY: flow, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder },
+    env: { ...process.env, ...env, FLOW_MODE: mode, RECORD_STORY: flow, RECORD_OUT: out, RECORD_NAME: name, RECORDER: recorder },
   });
   execFileSync(recorder, ["mouse", ...mouse]);
   if (run.status !== 0) process.exit(run.status ?? 1);
   return take;
 }
 
-export function discard(take: Take): void {
-  for (const file of Object.values(take) as string[]) rmSync(file, { force: true });
+export function discard(...files: string[]): void {
+  for (const file of files) rmSync(file, { force: true });
 }
 
 export function filmSize(mov: string): { width: number; height: number } {

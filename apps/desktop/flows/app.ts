@@ -6,7 +6,7 @@ import { createLibrary } from "@loadout/core";
 import { onTestFinished } from "vitest";
 import { remote } from "webdriverio";
 import { initProfile, profileHost, profileLayout, seedProfile, setProfileSecret, startApp } from "./profile.ts";
-import { bringIntoView, pointAt, recording, settle, startRecording } from "./recording.ts";
+import { bringIntoView, filmed, pointAt, settle, startFilming } from "./on-camera.ts";
 import { flowsToken } from "./token.ts";
 
 const port = 4445;
@@ -57,7 +57,7 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
   refuseIfRunning();
   const app = startApp(dir, "ignore");
   let browser: Browser | undefined;
-  let stopRecording: () => Promise<void>;
+  let stopFilming: () => Promise<void>;
   try {
     await ready(app);
     // The server that answered must be this app's, not one it handed over to.
@@ -67,13 +67,13 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     browser = session;
     // WebKit stops animating a window that's covered, leaving a fade-in at opacity 0, which WebDriver reads as
     // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; a
-    // recording keeps it, with the window in front.
-    if (!recording) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
+    // film keeps it, with the window in front.
+    if (!filmed) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
     // A capture films each story once per theme.
     if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
-    // In record mode (npm run record), the recorder films from here until close.
-    stopRecording = await startRecording(session, app.pid!, (command) => invoke(session, `plugin:window|${command}`, { label: "main" }));
+    // When a flow is filmed, the recorder films from here until close.
+    stopFilming = await startFilming(session, app.pid!, (command) => invoke(session, `plugin:window|${command}`, { label: "main" }));
   } catch (e) {
     await browser?.deleteSession().catch(() => {});
     await stop(app);
@@ -84,9 +84,9 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     home: profileLayout(dir).home,
     async close() {
       try {
-        await stopRecording();
+        await stopFilming();
       } finally {
-        // The app quits even when the recording failed, or the next flow finds it still running.
+        // The app quits even when filming failed, or the next flow finds it still running.
         await browser.deleteSession().catch(() => {});
         await stop(app);
       }
@@ -126,7 +126,7 @@ export async function invoke<T>(browser: Browser, cmd: string, args: Record<stri
  * core records the account, and the token goes where the app on the profile reads its secrets. When the test
  * finishes, however it ends, the app is closed and the profile removed.
  */
-/** `before` runs on the opened app before a recording starts, to set the first frame (a list scrolled to its row). */
+/** `before` runs on the opened app before filming starts, to set the first frame (a list scrolled to its row). */
 export async function freshApp(before?: (browser: Browser) => Promise<unknown>): Promise<RunningApp> {
   const token = flowsToken();
   // A short, fixed place, since the app shows its paths (and recordings film them); one flow runs at a time.
@@ -159,7 +159,7 @@ export async function freshApp(before?: (browser: Browser) => Promise<unknown>):
 export const button = (browser: Browser, name: string) =>
   browser.$(`//button[normalize-space(.)=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}]`);
 
-/** Waits for a button, then clicks it; recording, the cursor travels there first. */
+/** Waits for a button, then clicks it; when filmed, the cursor travels there first. */
 export async function press(browser: Browser, name: string): Promise<void> {
   const el = await button(browser, name);
   const wait = { timeout: 15_000, timeoutMsg: `no clickable button "${name}"` };

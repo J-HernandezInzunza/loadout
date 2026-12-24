@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { chapter, linger, pointAt, read, settle } from "./recording.ts";
+import { chapter, linger, pointAt, settle } from "./on-camera.ts";
+import { read } from "./timing.ts";
 
 const newLine = "Put breaking changes first, under their own heading.";
 

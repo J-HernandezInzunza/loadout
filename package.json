@@ -28,7 +28,7 @@
     "app:profile": "node apps/desktop/flows/profile.ts",
     "flows": "npm run app:build:debug && vitest run --config apps/desktop/flows/vitest.config.ts",
     "flows:connect": "node apps/desktop/flows/connect.ts",
-    "record": "node apps/desktop/flows/record.ts"
+    "record": "node apps/desktop/flows/record.command.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

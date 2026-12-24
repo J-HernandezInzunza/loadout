@@ -1,12 +1,12 @@
 // Records the app's window for `npm run record` (M16.12, S17): ScreenCaptureKit on the window's region of its
 // display, which keeps the real window buttons (capturing the window alone swaps them for a sharing pill), so
 // the window must be in front and whatever covers it would be recorded. ProRes 4444 at the display's scale, and
-// beside it one still of the window alone, whose transparency is the window's exact outline: record.ts masks the
-// region with it, and compiles this on demand (swiftc -parse-as-library).
+// beside it one still of the window alone, whose transparency is the window's exact outline: the film is masked
+// with it. film.ts compiles this on demand (swiftc -parse-as-library).
 //
 //   recorder displays               the displays as JSON: CG global frame (top-left origin), scale
 //   recorder record <pid> <out.mov> records that process's window until SIGINT or SIGTERM, then writes the
-//                                   outline to <out>.mask.png
+//                                   outline to <out>.outline.png
 //   recorder mouse                  moves the mouse up into the menu bar, printing where it was as x y
 //   recorder mouse <x> <y>          moves it there
 import AppKit
@@ -62,7 +62,7 @@ final class Writer: NSObject, SCStreamOutput, @unchecked Sendable {
       guard writer.startWriting() else { return }
       writer.startSession(atSourceTime: sb.presentationTimeStamp)
       started = true
-      // A capture times its cues from the first frame (recording.ts): when it was drawn, not when it got here.
+      // A capture times its cues from the first frame (on-camera.ts): when it was drawn, not when it got here.
       let delay = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), sb.presentationTimeStamp).seconds
       say("first frame at \(Int((Date().timeIntervalSince1970 - delay) * 1000))")
     }
@@ -167,10 +167,10 @@ struct Recorder {
 
     await untilStopped()
     try await stream.stopCapture()
-    // The file ends at the last change; record.ts holds that frame on for the closing pause.
+    // The file ends at the last change; the commands hold that frame on for the closing pause.
     say("wrote \(await writer.finish()) frames")
     // Taken after the film, so whatever macOS draws while the window alone is captured never shows in it.
-    try await writeOutline(of: window, width: config.width, height: config.height, to: url.deletingPathExtension().appendingPathExtension("mask.png"))
+    try await writeOutline(of: window, width: config.width, height: config.height, to: url.deletingPathExtension().appendingPathExtension("outline.png"))
   }
 
   /// The window alone, without its shadow, as a PNG at the film's size: clear outside its rounded corners.

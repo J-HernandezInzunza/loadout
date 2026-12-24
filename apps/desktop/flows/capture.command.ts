@@ -43,15 +43,14 @@ prepare();
 for (const story of stories) {
   for (const theme of showcase.themes) {
     const name = `${story}-${theme}`;
-    const take = film(story, out, name, { RECORD: "capture", RECORD_THEME: theme });
+    const take = film(story, out, name, "capture", { RECORD_THEME: theme });
     const sheet = cueSheet(JSON.parse(readFileSync(take.cues, "utf8")) as RawCues, filmSize(take.mov));
     develop(take.mov, sheet, join(out, `${name}.mp4`));
-    ffmpeg("-i", take.outline, join(out, `${name}.outline.png`));
     if (showcase.make.shots) {
       for (const cue of sheet.cues) if ("shot" in cue) takeShot(take.mov, take.outline, cue.t, join(out, `${cue.shot}-${theme}.png`));
     }
     writeFileSync(join(out, `${name}.cues.json`), `${JSON.stringify(sheet, null, 2)}\n`);
-    discard(take);
+    discard(take.mov, take.cues);
   }
 }
 const manifest = { contract: showcase.contract, tool: showcase.tool, version, commit: git("rev-parse", "HEAD"), released, stories };

@@ -4,11 +4,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { bringIntoView, linger, pointUnder, read, scene, shot } from "./recording.ts";
+import { bringIntoView, linger, pointUnder, scene, shot } from "./on-camera.ts";
+import { read } from "./timing.ts";
 
 describe("install a skill", () => {
   it("previews what goes where, installs test-first, then finds it installed in the list", async () => {
-    // The recording opens on the top of the list, once it's there.
+    // The film opens on the top of the list, once it's there.
     const app = await freshApp((b) => b.$('[aria-label="Open test-first"]').waitForExist({ timeout: 15_000 }));
     const b = app.browser;
     const dest = join(app.home, ".claude/skills/test-first/SKILL.md");

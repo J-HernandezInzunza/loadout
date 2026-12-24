@@ -1,8 +1,11 @@
-// Record mode (M16.12): a flow run by `npm run record` plays at recording pace while the recorder films the app's
-// window (S17). The cursor, its click ring and the chapter cards are drawn in the page, in one overlay in the top
-// layer, since WebDriver's clicks move no pointer. `showcase/capture` plays flows at the same pace but films the app
-// clean: nothing is drawn in the page, and a cue sheet notes where a pointer, captions and zooms belong. Outside both,
-// every function here does nothing.
+// What a flow does while it's being filmed: hold still, glide the cursor, mark a scene. A flow runs in one of three modes:
+//
+//   off       `npm run flows`: nothing films, so every function here does nothing and the flow runs at full speed
+//   record    `npm run record` (M16.12): plays at the pace timing.ts sets while the recorder films the app's window
+//             (S17). The cursor, its click ring and the chapter cards are drawn in the page, in one overlay in the top
+//             layer, since WebDriver's clicks move no pointer
+//   capture   `showcase/capture`: plays at the same pace, but films the app clean. Nothing is drawn in the page, and a
+//             cue sheet notes where a pointer, captions and zooms belong
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,9 +13,12 @@ import type { Browser } from "./app.ts";
 import type { CueKind, RawCues } from "./cues.ts";
 import { appWindow } from "./film.ts";
 import { readStory } from "./story.ts";
+import { timing } from "./timing.ts";
 
-const capturing = process.env.RECORD === "capture";
-export const recording = process.env.RECORD === "1" || capturing;
+export type Mode = "off" | "record" | "capture";
+
+const mode = (process.env.FLOW_MODE || "off") as Mode;
+export const filmed = mode !== "off";
 
 const cues: RawCues["cues"] = [];
 const cue = (kind: CueKind) => cues.push({ ...kind, at: Date.now() });
@@ -28,39 +34,6 @@ interface Display {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Every pace a recording keeps, in ms, in one place: retune here and re-record. A click's own beats are short; how
- * long a page stays on screen is a `linger` the flow asks for, so each pause in a recording is one chosen for it.
- */
-export const timing = {
-  /** an element scrolling into view before the cursor sets off */
-  scroll: 450,
-  /** the cursor travelling to what it clicks */
-  glide: 750,
-  /** after a click, for the change to land before the next step */
-  settle: 300,
-  /** a chapter card on screen, its fades included */
-  chapter: 2300,
-  /** a capture's scene opening, for its caption to be read before anything moves */
-  scene: 1200,
-  /** the first frame held before the flow's first step */
-  lead: 400,
-  /** the last state held before the recording stops */
-  tail: 1500,
-};
-
-/** How long a page stays on screen before the next step, for `linger`. */
-export const read = {
-  /** a quick look before moving on */
-  peek: 500,
-  /** a change worth seeing land */
-  glance: 1000,
-  /** a page that says what something is */
-  page: 1250,
-  /** a page to check before acting on it */
-  review: 1500,
-};
-
 /** Runs one of Tauri's window commands on the app's window. */
 type WindowCommand = <T>(command: string) => Promise<T>;
 
@@ -71,7 +44,7 @@ type WindowCommand = <T>(command: string) => Promise<T>;
 async function bringToFront(windowCommand: WindowCommand): Promise<void> {
   await windowCommand("set_focus");
   await pause(600);
-  if (!capturing || (await windowCommand<boolean>("is_focused"))) return;
+  if (mode !== "capture" || (await windowCommand<boolean>("is_focused"))) return;
   console.log("\nmacOS left another app active. Click the title bar of the Loadout window to go on.\n");
   const deadline = Date.now() + 60_000;
   while (!(await windowCommand<boolean>("is_focused"))) {
@@ -140,7 +113,7 @@ interface Placed {
 
 /** Scrolls an element smoothly into view, or to the middle of it, and waits for it to stop: a click would jump there. */
 export async function bringIntoView(browser: Browser, el: Placed, block: "nearest" | "center" = "nearest"): Promise<void> {
-  if (!recording) return;
+  if (!filmed) return;
   await browser.execute(async (el: HTMLElement, block: "nearest" | "center") => {
     el.scrollIntoView({ behavior: "smooth", block });
     let top = NaN;
@@ -154,7 +127,7 @@ export async function bringIntoView(browser: Browser, el: Placed, block: "neares
 }
 
 async function glide(browser: Browser, x: number, y: number): Promise<void> {
-  if (!capturing) {
+  if (mode === "record") {
     await raise(browser);
     await browser.execute((x: number, y: number) => {
       document.getElementById("__record_cursor")!.style.transform = `translate(${x - 2}px, ${y - 2}px)`;
@@ -165,17 +138,17 @@ async function glide(browser: Browser, x: number, y: number): Promise<void> {
 
 /** Glides the cursor to just under an element, to show it without covering it. */
 export async function pointUnder(browser: Browser, el: Placed): Promise<void> {
-  if (!recording) return;
+  if (!filmed) return;
   const { x, y } = await el.getLocation();
   const { width, height } = await el.getSize();
   const under = { x: x + width / 2, y: y + height + 2 };
   await glide(browser, under.x, under.y);
-  if (capturing) cue({ point: under });
+  if (mode === "capture") cue({ point: under });
 }
 
 /** Glides the cursor to the element's centre, rings it, and leaves the click to the caller; a capture notes the click. */
 export async function pointAt(browser: Browser, el: Placed): Promise<void> {
-  if (!recording) return;
+  if (!filmed) return;
   await bringIntoView(browser, el);
   await pause(timing.scroll);
   const { x, y } = await el.getLocation();
@@ -183,7 +156,7 @@ export async function pointAt(browser: Browser, el: Placed): Promise<void> {
   const cx = x + width / 2;
   const cy = y + height / 2;
   await glide(browser, cx, cy);
-  if (capturing) {
+  if (mode === "capture") {
     cue({ click: { x: cx, y: cy } });
     return;
   }
@@ -196,14 +169,14 @@ export async function pointAt(browser: Browser, el: Placed): Promise<void> {
 }
 
 /** After a click: time for the change to land on screen. */
-export const settle = () => (recording ? pause(timing.settle) : Promise.resolve());
+export const settle = () => (filmed ? pause(timing.settle) : Promise.resolve());
 
-/** A page held on screen before the next step, for one of `read`'s times; nothing outside record mode. */
-export const linger = (ms: number) => (recording ? pause(ms) : Promise.resolve());
+/** A page held on screen before the next step, for one of `read`'s times; nothing when not filmed. */
+export const linger = (ms: number) => (filmed ? pause(ms) : Promise.resolve());
 
-/** A chapter card with a title and a line, over a blurred page; nothing when not recording. */
+/** A chapter card with a title and a line, over a blurred page, in record mode only. */
 export async function chapter(browser: Browser, title: string, line: string): Promise<void> {
-  if (!recording || capturing) return;
+  if (mode !== "record") return;
   await raise(browser);
   await browser.execute((title: string, line: string, shown: number) => {
     const card = document.createElement("div");
@@ -226,15 +199,15 @@ export async function chapter(browser: Browser, title: string, line: string): Pr
 }
 
 /**
- * Marks where one of the story's scenes starts (showcase/stories/<flow>/story.json, which holds its caption). A
- * recording shows the story's title card on the first.
+ * Marks where one of the story's scenes starts (showcase/stories/<flow>/story.json, which holds its caption). In
+ * record mode the first one shows the story's title card instead.
  */
 export async function scene(browser: Browser, id: string): Promise<void> {
-  if (!recording) return;
+  if (!filmed) return;
   const story = readStory(process.env.RECORD_STORY!);
   const index = story.scenes.findIndex((s) => s.id === id);
   if (index < 0) throw new Error(`the story has no scene "${id}": ${story.scenes.map((s) => s.id).join(", ")}`);
-  if (!capturing) {
+  if (mode === "record") {
     if (index === 0) await chapter(browser, story.title, story.summary);
     return;
   }
@@ -246,25 +219,25 @@ export async function scene(browser: Browser, id: string): Promise<void> {
 
 /** Marks a moment to keep as a screenshot: a capture pulls it from the film. */
 export async function shot(name: string): Promise<void> {
-  if (!capturing) return;
+  if (mode !== "capture") return;
   await pause(timing.settle);
   cue({ shot: name });
 }
 
 /**
- * In record mode, stages the window and starts the recorder on the app's process; the returned stop holds the
- * last state a moment, then stops it. Outside record mode, a stop that does nothing.
+ * Stages the window and starts the recorder on the app's process; the returned stop holds the last state a moment,
+ * then stops it, and in capture mode writes down the cues. When nothing films, a stop that does nothing.
  */
-export async function startRecording(browser: Browser, appPid: number, windowCommand: WindowCommand): Promise<() => Promise<void>> {
-  if (!recording) return async () => {};
+export async function startFilming(browser: Browser, appPid: number, windowCommand: WindowCommand): Promise<() => Promise<void>> {
+  if (!filmed) return async () => {};
   await stage(browser, windowCommand);
-  if (!capturing) await injectOverlay(browser);
+  if (mode === "record") await injectOverlay(browser);
   const page = await browser.execute(() => ({ width: innerWidth, height: innerHeight }));
   const out = join(process.env.RECORD_OUT!, `${process.env.RECORD_NAME}.mov`);
   const recorder: ChildProcess = spawn(process.env.RECORDER!, ["record", String(appPid), out], { stdio: ["ignore", "ignore", "pipe"] });
   let said = "";
   recorder.stderr!.on("data", (d: Buffer) => (said += d.toString()));
-  // Listened for now, since the recorder can die mid-recording, long before the stop.
+  // Listened for now, since the recorder can die partway, long before the stop.
   const exited = new Promise<number | null>((r) => recorder.once("exit", (code) => r(code)));
   // The flow starts once the film has, however slowly the recorder does, or its first scene would be missing.
   const firstFrame = () => Number(/first frame at (\d+)/.exec(said)?.[1] ?? 0);
@@ -273,7 +246,7 @@ export async function startRecording(browser: Browser, appPid: number, windowCom
     if (recorder.exitCode !== null) throw new Error(said.trim() || `the recorder quit (exit ${recorder.exitCode})`);
     if (Date.now() > deadline) {
       recorder.kill("SIGKILL");
-      throw new Error(`the recorder filmed nothing within 10 s: ${said.trim()}`);
+      throw new Error(`the recorder gave no frame within 10 s. ${said.trim()}`);
     }
     await pause(50);
   }
@@ -288,7 +261,7 @@ export async function startRecording(browser: Browser, appPid: number, windowCom
       throw new Error(`the recorder didn't stop within 20 s: ${said.trim()}`);
     }
     if (code !== 0) throw new Error(`the recorder failed (exit ${code}): ${said.trim()}`);
-    if (!capturing) return;
+    if (mode !== "capture") return;
     const raw: RawCues = { start: firstFrame(), end, page, cues };
     writeFileSync(join(process.env.RECORD_OUT!, `${process.env.RECORD_NAME}.raw.json`), JSON.stringify(raw));
   };

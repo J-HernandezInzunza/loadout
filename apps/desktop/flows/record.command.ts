@@ -43,8 +43,8 @@ if (!name || !available.includes(name)) {
   process.exit(1);
 }
 prepare();
-const take = film(name, out, name, { RECORD: "1" });
+const take = film(name, out, name, "record");
 const mp4 = join(out, `${name}.mp4`);
 composite(take.mov, take.outline, mp4);
-discard(take);
+discard(take.mov, take.outline);
 console.log(`\nWrote ${mp4} (${(statSync(mp4).size / 1e6).toFixed(1)} MB)`);

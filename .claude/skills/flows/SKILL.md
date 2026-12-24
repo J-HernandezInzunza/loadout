@@ -50,7 +50,7 @@ Done when it prints `Wrote …/apps/desktop/demo/out/<name>.mp4 (… MB)`; give 
    `text-transform: uppercase` label reads in capitals on the page.
 3. Copy the shape of `install.flow.ts`: `const app = await freshApp()` opens the app on a fresh profile,
    and closes it and removes the profile when the test ends, however it ends. Steps use the helpers in
-   `app.ts` and `recording.ts`:
+   `app.ts` and `on-camera.ts`:
    - `press(b, name)`: a button by its text or `aria-label` (a list row's is `Open <entry>`). It finds
      buttons only, so a heading of the same text never matches.
    - Any other control (a checkbox, a select): find it with `b.$(…)` and `waitForClickable`, then

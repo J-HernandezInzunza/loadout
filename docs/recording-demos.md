@@ -90,7 +90,7 @@ Done when it reports 3 passed.
 
 | Flow | Shows | Length |
 |---|---|---|
-| `install` | opening a skill in the catalog, previewing what goes where, installing it | ~13 s |
+| `install` | opening a skill in the catalog, previewing what goes where, installing it, finding it in the list | ~18 s |
 | `entry` | an edited copy's page: Send edits back opens a real pull request on the demo repo (closed again at the end), then Remove | ~23 s |
 | `sync` | checking for updates, finding a copy behind its source, syncing it | ~15 s |
 
@@ -167,6 +167,9 @@ showcase/capture install --out /tmp/loadout-capture    # one story
   Changing them needs no new capture.
 - **`apps/desktop/flows/<id>.flow.ts`** plays the story. `scene(b, "<scene>")` marks where each scene
   starts and `shot("<name>")` a moment to keep as a screenshot. A test checks they match `story.json`.
+- **`apps/desktop/flows/timing.ts`** is the pace: how long each page is held, and the beats around a click. A
+  change here needs a new capture. How long the pointer and captions take to move is the site's
+  (`showcase/film/timing.ts` there), and doesn't.
 
 For each story and theme the folder gets the film (`install-light.mp4`), the window's outline, a cue sheet
 (`install-light.cues.json`: when each scene starts, and where the pointer goes and clicks) and its shots, plus
