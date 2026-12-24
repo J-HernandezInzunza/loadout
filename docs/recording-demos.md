@@ -5,16 +5,40 @@ real app, driven by a script, filmed and framed on a wallpaper: ready for the RE
 thread. CONTRIBUTING.md ("Profiles, flows and recordings") is the reference for each script; this is the
 walkthrough.
 
-Four ways to show the app:
+## Which command
 
-| You want | Run | You get |
+A **flow** is a script that drives the app (`apps/desktop/flows/<name>.flow.ts`). A **story** is a flow the showcase
+site uses, with captions; `install` is the only one so far. A story's **demo** is the finished video for the site.
+
+| Run | To | It saves | At the demo's pace? |
+|---|---|---|---|
+| `npm run record:preview` | watch a story live, in light, to try a change | nothing | yes, but without captions or a pointer |
+| `npm run record -- <flow>` | get a video of any flow, to share anywhere | `apps/desktop/demo/out/<flow>.mp4`, with a cursor, title cards and a wallpaper | no: it leaves out the pause that opens each scene, and shows title cards |
+| `showcase/capture --out <folder>` | film the stories clean, in light and dark | the raw films, screenshots and timings, in the folder you name | yes, but without captions or a pointer |
+| `npm run showcase -- loadout`, in `tools-showcase` | make the demos: it runs `showcase/capture`, then adds the frame, captions and pointer | `.showcase/loadout/out/` there: the demos and screenshots | it is the demo |
+| the same with `--polish` | make the demos again from the last capture, without filming | the same files | it is the demo |
+| `npm run flows` | check every flow still works | nothing: a pass, or a failure naming the step | no: full speed |
+| `npm run app:profile -- <dir>` | click through the app yourself, or screen-share | the seeded profile, in `<dir>` | |
+
+Each new video replaces the last one of the same name. Git ignores both `apps/desktop/demo/` and `.showcase/`, and
+nothing goes on the site by itself. None of them touch your real `~/.claude`, your accounts or your installed Loadout's
+data.
+
+## What to edit, and what to run after
+
+| To change a demo's | Edit | Then run |
 |---|---|---|
-| a video of a workflow | `npm run record -- <flow>` | `apps/desktop/demo/out/<flow>.mp4`, 1600×1000 H.264 |
-| to try a change to a showcase story | `npm run preview` | the story, live, at the pace it's captured (section 6) |
-| to check a workflow still works | `npm run flows` | a pass or a failure naming the step |
-| to click through it yourself, or screen-share | `npm run app:profile -- <dir>` | the app, seeded, on a profile of its own |
+| steps, or how long one page is held (`linger`) | `apps/desktop/flows/install.flow.ts` | `npm run record:preview` to watch it, then `npm run showcase -- loadout` |
+| pace everywhere: the pauses around clicks and scenes, and the lengths `linger` uses | `apps/desktop/flows/timing.ts` | the same |
+| captions | `showcase/stories/install/story.json` | `npm run showcase -- loadout --polish` |
+| look: background, text, shadows | `showcase/film/page.css` in `tools-showcase` (`page.ts` beside it sizes the window and captions) | the same `--polish` |
+| pointer and caption timing | `showcase/film/timing.ts` in `tools-showcase` | the same `--polish` |
 
-None of them touch your real `~/.claude`, your accounts or your installed Loadout's data.
+- Run `npm run showcase` from the `tools-showcase` folder, and the rest from this one. Edits don't have to be committed,
+  but a new capture stops if either branch has commits to pull.
+- To add, remove or rename a scene, change it in both the flow and `story.json`, in the same order, then capture again.
+  A test and the site both check that they match.
+- A caption can be up to 48 characters.
 
 ## 1. A new machine, once
 
@@ -165,26 +189,22 @@ showcase/capture install --out /tmp/loadout-capture    # one story
 - **`showcase/showcase.json`** lists the stories, and switches each kind of asset and the zoom toward
   clicks on or off. Zoom is off here: Loadout's pages use their full width, so it cuts text off.
 - **`showcase/stories/<id>/story.json`** holds a story's words: its title, and a caption for each scene.
-  Changing them needs no new capture.
 - **`apps/desktop/flows/<id>.flow.ts`** plays the story. `scene(b, "<scene>")` marks where each scene
   starts and `shot("<name>")` a moment to keep as a screenshot. A test checks they match `story.json`.
-- **`apps/desktop/flows/timing.ts`** is the pace: how long each page is held, and the beats around a click. A
-  change here needs a new capture. How long the pointer and captions take to move is the site's
-  (`showcase/film/timing.ts` there), and doesn't.
+- **`apps/desktop/flows/timing.ts`** is the pace: the beats around a click and a scene, and the lengths `linger` uses.
 
-**Trying a change.** To see a new pause, step or pace without capturing:
+**Trying a change.** To see a new step or pause without capturing:
 
 ```bash
-npm run preview                # every story
-npm run preview -- install     # one story
+npm run record:preview                # every story
+npm run record:preview -- install     # one story
 ```
 
-It plays the story once in the real app, in light, exactly as fast as a capture films it. It shows no captions or
-pointer, since the site draws those. Quit Loadout first, and leave its window in front while it plays. Changes to a
-flow or to `timing.ts` show at once. When there's no debug build, or the app's own code changed since the last one, it
-says so and builds first (about 40 s).
+Quit Loadout first, and leave its window in front while the story plays. Changes to a flow or to `timing.ts` show on
+the next run. When there's no debug build flows can use, or the app's own code changed since the last one, it says so
+and builds first (about 40 s).
 
-For each story and theme the folder gets the film (`install-light.mp4`), the window's outline, a cue sheet
+For each story and theme a capture's folder gets the film (`install-light.mp4`), the window's outline, a cue sheet
 (`install-light.cues.json`: when each scene starts, and where the pointer goes and clicks) and its shots, plus
 `manifest.json` saying which version and commit they show.
 

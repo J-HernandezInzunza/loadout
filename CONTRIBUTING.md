@@ -44,8 +44,9 @@ writes Windows, iOS and Android sets, which this Mac-only app doesn't use.
 
 ## Profiles, flows and recordings
 
-New here, or want a demo video? `docs/recording-demos.md` walks through it from a fresh clone: setup,
-recording, showing the app live, writing a flow, and troubleshooting.
+New here, or want a demo video? `docs/recording-demos.md` opens with what each command saves and what to run
+after a change, then walks through it from a fresh clone: setup, recording, showing the app live, writing a
+flow, and troubleshooting.
 
 A profile is a folder whose `home/` the debug app runs with as `HOME`. The app's `.claude` and app data
 follow `HOME`, so a profile never touches your real ones (`docs/spec/spikes.md` S17). Its tokens don't go
@@ -60,7 +61,7 @@ Release builds have no such path.
 | `flows:connect` | once: GitHub's device sign-in, keeping the token flows connect their profiles with in `~/Library/Application Support/loadout-dev/flows-github-token.json` (owner-only, outside the repo) |
 | `flows` | runs every flow in `apps/desktop/flows/` against the real app, each on a freshly seeded profile at `/tmp/loadout-demo` |
 | `record -- <flow>` | runs one flow at recording pace and writes `apps/desktop/demo/out/<flow>.mp4` |
-| `preview` | plays the stories in `showcase/` live, at the pace they're captured, without filming; `-- <story>` plays one |
+| `record:preview` | plays the stories in `showcase/` live, at the pace they're captured, and saves nothing; `-- <story>` plays one |
 
 `showcase/capture --out <folder>` isn't an npm script: it's the command every tool on the showcase site has. It
 films the stories in `showcase/` clean, for the site to polish (`docs/recording-demos.md`, section 6).

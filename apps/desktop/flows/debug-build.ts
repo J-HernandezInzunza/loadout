@@ -1,5 +1,5 @@
-// The debug app that flows drive, rebuilt only when it has to be, so `npm run preview` starts quickly without ever
-// playing an old app.
+// The debug app that flows drive, rebuilt only when it has to be, so `npm run record:preview` starts quickly without
+// ever playing an old app.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";

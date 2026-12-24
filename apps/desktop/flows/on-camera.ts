@@ -6,7 +6,7 @@
 //             layer, since WebDriver's clicks move no pointer
 //   capture   `showcase/capture`: plays at the same pace, but films the app clean. Nothing is drawn in the page, and a
 //             cue sheet notes where a pointer, captions and zooms belong
-//   preview   `npm run preview`: plays exactly as a capture does, for someone watching. Nothing films it
+//   preview   `npm run record:preview`: plays exactly as a capture does, for someone watching. Nothing films it
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

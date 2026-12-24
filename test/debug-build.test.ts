@@ -1,4 +1,4 @@
-// `npm run preview` skips the build when it can, so it has to notice everything that would make it play an old app.
+// `npm run record:preview` skips the build when it can, so it has to notice everything that would make it play an old app.
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

@@ -29,7 +29,7 @@
     "flows": "npm run app:build:debug && vitest run --config apps/desktop/flows/vitest.config.ts",
     "flows:connect": "node apps/desktop/flows/connect.ts",
     "record": "node apps/desktop/flows/record.command.ts",
-    "preview": "node apps/desktop/flows/preview.command.ts"
+    "record:preview": "node apps/desktop/flows/record-preview.command.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

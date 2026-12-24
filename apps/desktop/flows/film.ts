@@ -1,13 +1,13 @@
 // What the commands that play a flow at a pace to watch share: the recorder, the debug app, and playing a flow while the recorder films it.
 // The files, in the order they come into play:
 //
-//   record.command.ts    `npm run record`: one finished video of a flow, with a cursor, title cards and a wallpaper
-//   capture.command.ts   `showcase/capture`: the showcase's stories, clean, for the site to polish
-//   preview.command.ts   `npm run preview`: the same stories, live and not filmed, to try a change quickly
-//   film.ts              this one: runs a flow under Vitest, in a process of its own, with the recorder ready
-//   on-camera.ts         in that process: what the flow does on camera, at the pace timing.ts sets
-//   recorder/            the Swift program that films the window
-//   cues.ts, story.ts    a capture's cue sheet, and the showcase's words
+//   record.command.ts           `npm run record`: one finished video of a flow, with a cursor, title cards and a wallpaper
+//   capture.command.ts          `showcase/capture`: the showcase's stories, clean, for the site to polish
+//   record-preview.command.ts   `npm run record:preview`: the same stories, live and not filmed, to try a change quickly
+//   film.ts                     this one: runs a flow under Vitest, in a process of its own, with the recorder ready
+//   on-camera.ts                in that process: what the flow does on camera, at the pace timing.ts sets
+//   recorder/                   the Swift program that films the window
+//   cues.ts, story.ts           a capture's cue sheet, and the showcase's words
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
