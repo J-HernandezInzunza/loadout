@@ -1,4 +1,5 @@
-// The showcase contract's files (showcase/): which assets this app makes, and each story's words. How a story plays
+// The showcase contract's files (showcase/): which assets this app makes, and each story's words. The contract is in
+// tools-showcase, whose showcase/README.md explains every field and says when its number changes. How a story plays
 // is its flow, named after it: showcase/stories/install/ is played by install.flow.ts.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,6 @@ export type Theme = "light" | "dark";
 
 export interface Showcase {
   contract: 1;
-  tool: string;
   make: { shots: boolean; demos: boolean; gifs: boolean };
   /** the command that records, for the site to name when there is no recording */
   record: string;
@@ -20,12 +20,12 @@ export interface Showcase {
 export interface Scene {
   id: string;
   caption: string;
-  shot?: { name: string; alt: string };
 }
 
 export interface Story {
   title: string;
   scenes: Scene[];
+  shots?: { name: string; alt: string }[];
 }
 
 const read = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../showcase/${path}`, import.meta.url)), "utf8"));

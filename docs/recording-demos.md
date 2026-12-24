@@ -145,7 +145,8 @@ By hand:
    and cleans up after it, `press(b, "Button text")` clicks, `sees(b, "text")` waits for something on screen,
    `scene("<scene>")` marks where a scene starts, and `shot("<name>")` keeps a screenshot. Anything it does outside the
    profile (a pull request, a branch) it must undo, as `entry.flow.ts` does.
-2. Write `showcase/stories/<story>/story.json`: a title, and a caption for each scene.
+2. Write `showcase/stories/<story>/story.json`: a title, a caption for each scene, and a name and description for each
+   screenshot. `showcase/README.md` in `tools-showcase` explains every field.
 3. Add the story to `showcase/showcase.json`, which also switches screenshots, demos and the zoom toward clicks on or
    off. Zoom is off here: Loadout's pages use their full width, so it cuts text off.
 

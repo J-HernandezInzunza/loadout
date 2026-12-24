@@ -20,14 +20,14 @@ describe("showcase/", () => {
     expect(existsSync(flow)).toBe(true);
     const source = readFileSync(flow, "utf8");
     const played = (call: RegExp) => [...source.matchAll(call)].map((m) => m[1]);
-    const { scenes } = readStory(id);
+    const { scenes, shots = [] } = readStory(id);
     expect(played(/\bscene\("([^"]+)"\)/g)).toEqual(scenes.map((s) => s.id));
-    expect(played(/\bshot\("([^"]+)"\)/g)).toEqual(scenes.flatMap((s) => (s.shot ? [s.shot.name] : [])));
+    expect(played(/\bshot\("([^"]+)"\)/g)).toEqual(shots.map((s) => s.name));
   });
 
   it.each(showcase.stories)("the %s story has every word the site shows", (id) => {
-    const { title, scenes } = readStory(id);
-    const words = [title, ...scenes.flatMap((s) => [s.caption, ...(s.shot ? [s.shot.alt] : [])])];
+    const { title, scenes, shots = [] } = readStory(id);
+    const words = [title, ...scenes.map((s) => s.caption), ...shots.map((s) => s.alt)];
     expect(words.filter((w) => !w?.trim())).toEqual([]);
   });
 });
@@ -39,7 +39,7 @@ describe("cueSheet", () => {
 
   it("times cues from the film's first frame", () => {
     const sheet = cueSheet({ ...raw, cues: [{ at: 11_400, scene: "browse" }, { at: 15_250, shot: "install" }] }, film);
-    expect(sheet).toEqual({ size: film, scale: 2, duration: 12.5, cues: [{ t: 1.4, scene: "browse" }, { t: 5.25, shot: "install" }] });
+    expect(sheet).toEqual({ size: film, duration: 12.5, cues: [{ t: 1.4, scene: "browse" }, { t: 5.25, shot: "install" }] });
   });
 
   it("places a click in the filmed window, below its title bar", () => {

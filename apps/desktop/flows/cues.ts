@@ -22,8 +22,6 @@ export interface RawCues {
 /** As the showcase reads them: seconds into the take, and places as fractions of the filmed window. */
 export interface CueSheet {
   size: { width: number; height: number };
-  /** the film's pixels per point */
-  scale: number;
   duration: number;
   cues: (CueKind & { t: number })[];
 }
@@ -38,7 +36,6 @@ export function cueSheet(raw: RawCues, film: { width: number; height: number }):
   const seconds = (at: number) => round((at - raw.start) / 1000, 3);
   return {
     size: film,
-    scale: round(scale, 3),
     duration: seconds(raw.end),
     cues: raw.cues.map(({ at, ...cue }) => {
       const t = seconds(at);
