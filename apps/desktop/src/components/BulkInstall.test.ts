@@ -58,7 +58,8 @@ const press = async (w: Wrapper, text: string) => {
   await flushPromises();
 };
 const openTab = async (w: Wrapper, id: string) => {
-  await w.find(".toolbar__from select").setValue(id);
+  await w.find(".toolbar__from [role=combobox]").trigger("click");
+  await w.findAll(".toolbar__from [role=option]").find((o) => o.text().startsWith(`${id} (`))!.trigger("click");
   await flushPromises();
 };
 const pick = async (w: Wrapper, name: string) => {

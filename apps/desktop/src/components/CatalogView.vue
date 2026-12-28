@@ -13,7 +13,7 @@ import ListSidebar from "./ListSidebar.vue";
 import StatusBanner from "./StatusBanner.vue";
 import UnmanagedList from "./UnmanagedList.vue";
 import UiCheckbox from "./ui/UiCheckbox.vue";
-import UiSelect from "./ui/UiSelect.vue";
+import UiMenu from "./ui/UiMenu.vue";
 
 const catalog = useCatalogStore();
 const { entries, catalogs, loading, failure, lastPulled, pullWarnings, firstLoad } = storeToRefs(catalog);
@@ -24,11 +24,10 @@ const selectedCatalog = computed(() => catalogs.value.find((c) => c.id === from.
 const multiCatalog = computed(() => catalogs.value.length > 1);
 const writable = (id: string) => catalogs.value.some((c) => c.id === id && c.editable);
 
-/** the select's value: "" stands for every catalog */
-const fromChoice = computed({
-  get: () => from.value ?? "",
-  set: (id: string) => (from.value = id || null),
-});
+const fromChoices = computed<{ value: string | null; label: string }[]>(() => [
+  { value: null, label: "every catalog" },
+  ...catalogs.value.map((c) => ({ value: c.id, label: `${c.id} (${c.skipped ? "not loaded" : c.entries})` })),
+]);
 const title = computed(() => {
   if (browsingUnmanaged.value) return "Unmanaged";
   return type.value === null ? "All" : `${type.value[0]!.toUpperCase()}${type.value.slice(1)}s`;
@@ -141,19 +140,14 @@ const freshness = computed(() => {
         v-if="catalogs.length && !browsingUnmanaged"
         class="toolbar"
       >
-        <label class="toolbar__from">
+        <div class="toolbar__from">
           From
-          <UiSelect v-model="fromChoice">
-            <option value="">every catalog</option>
-            <option
-              v-for="c in catalogs"
-              :key="c.id"
-              :value="c.id"
-            >
-              {{ c.id }} ({{ c.skipped ? "not loaded" : c.entries }})
-            </option>
-          </UiSelect>
-        </label>
+          <UiMenu
+            v-model="from"
+            :options="fromChoices"
+            aria-label="From"
+          />
+        </div>
         <div
           class="toolbar__state"
           role="group"

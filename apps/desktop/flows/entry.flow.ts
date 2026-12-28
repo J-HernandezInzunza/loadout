@@ -1,11 +1,13 @@
 // An installed copy on its entry page: Send edits back on the drifted copy (a real PR on the demo repo, closed
-// after), then Remove.
+// after), then Remove. It's also a story for the showcase, with its scenes and captions in
+// showcase/stories/entry/story.json, but showcase.json doesn't list it for now, so it isn't recorded.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { demoRepo } from "@loadout/sandbox";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { chapter } from "./recording.ts";
+import { linger, scene } from "./on-camera.ts";
+import { read } from "./timing.ts";
 import { flowsToken } from "./token.ts";
 
 /** The branches Send edits back pushes for code-review. */
@@ -40,25 +42,42 @@ afterEach(sweep);
 
 describe("an installed copy on its entry page", () => {
   it("sends code-review's edits back as a pull request, then removes the copy", async () => {
-    const app = await freshApp();
+    // The film opens on the list, once it's there.
+    const app = await freshApp((b) => b.$('[aria-label="Open code-review"]').waitForExist({ timeout: 15_000 }));
     const b = app.browser;
     const copy = join(app.home, ".claude/skills/code-review");
 
-    await chapter(b, "Send your edits back", "An edited copy becomes a pull request on its source");
+    await scene("list");
     await press(b, "Open code-review");
-    await sees(b, "edited locally");
+    // The list says "edited locally" too, so its page is known by the source it shows, once nothing on it is loading.
+    await b.$(".entry-detail__origin").waitForExist({ timeout: 15_000, timeoutMsg: "code-review's page never showed its source" });
+    await b.$(".busy").waitForExist({ reverse: true, timeout: 15_000, timeoutMsg: "code-review's page is still loading" });
 
+    await scene("edited");
+    await b.$('//span[contains(@class, "status-chip")][normalize-space(.)="edited locally"]').waitForExist({ timeout: 15_000, timeoutMsg: "code-review's page doesn't say it was edited" });
+    await linger(read.glance);
+
+    await scene("review");
     await press(b, "Send edits back");
     await sees(b, "+End with a one-line verdict: ship, fix first, or discuss.");
+    await linger(read.review);
+
+    await scene("sent");
     await press(b, "Push and open a pull request");
     await sees(b, "Pull request opened.", 60_000);
+    await linger(read.page);
     const branch = /From (library\/update-code-review-\S+)\./.exec(await b.$("body").getText())?.[1];
     expect((await openPulls()).filter((p) => p.head.ref === branch)).toHaveLength(1);
 
-    await chapter(b, "Remove a copy", "The catalog entry stays, so it can come back");
+    await scene("remove");
     await press(b, "Remove");
     await sees(b, "Delete the installed copy of code-review?");
+    await linger(read.glance);
     await press(b, "Delete");
     await b.waitUntil(async () => !existsSync(copy), { timeout: 15_000, timeoutMsg: "the copy's files are still there" });
+    await sees(b, "The catalog entry is still listed.");
+
+    await scene("removed");
+    await linger(read.glance);
   });
 });

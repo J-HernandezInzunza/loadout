@@ -25,6 +25,8 @@ const ALLOWED = new Set([
   "components/EntryList.vue: .entry-list__open",
   // A loadout card's summary line, which opens its members: text that discloses, sized as the text.
   "components/LoadoutsView.vue: .loadouts__peek-toggle",
+  // A menu's field, sized as the app's other form fields.
+  "components/ui/UiMenu.vue: .ui-menu__field",
   // Icon buttons, sized by their icon.
   "components/AppearanceToggle.vue: .appearance-toggle",
   "components/ToastStack.vue: .toasts__close",

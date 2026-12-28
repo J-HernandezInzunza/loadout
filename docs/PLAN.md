@@ -911,6 +911,7 @@ on each card, below the switch; the window gets a minimum size instead of a coll
   select draws its own chevron. Every native checkbox, radio and select in the app moves to them;
   Hide overridden stays a checkbox (decided 2026-10-29). Attributes fall through to the native
   element, and v-model works as a boolean, an array (the requires lists) and a radio or select value.
+  Since 2026-12-28 the list's From menu is `UiMenu`, which the app draws itself, so a demo can film it open.
   - Rules: none (UI-09's consistency)
   - Depends: M7.01
   - Done when: a guard test fails on any native `<select>` or checkbox/radio `<input>` outside

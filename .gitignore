@@ -9,5 +9,6 @@ __pycache__/
 # Local secrets, e.g. the Bitbucket OAuth consumer (QUESTIONS.md Q5)
 *.local
 
-# Recordings and the recorder binary npm run record builds (M16.12)
+# What npm run record saves, and the recorder it builds (M16.12)
+showcase/recorded/
 apps/desktop/demo/

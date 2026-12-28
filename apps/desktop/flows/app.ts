@@ -6,7 +6,7 @@ import { createLibrary } from "@loadout/core";
 import { onTestFinished } from "vitest";
 import { remote } from "webdriverio";
 import { initProfile, profileHost, profileLayout, seedProfile, setProfileSecret, startApp } from "./profile.ts";
-import { pointAt, recording, settle, startRecording } from "./recording.ts";
+import { clickHere, paced, pointAndNoteClick, pointTo, scrollToMiddle, settle, startFilming } from "./on-camera.ts";
 import { flowsToken } from "./token.ts";
 
 const port = 4445;
@@ -57,7 +57,7 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
   refuseIfRunning();
   const app = startApp(dir, "ignore");
   let browser: Browser | undefined;
-  let stopRecording: () => Promise<void>;
+  let stopFilming: () => Promise<void>;
   try {
     await ready(app);
     // The server that answered must be this app's, not one it handed over to.
@@ -66,12 +66,16 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     const session = await remote({ hostname: "127.0.0.1", port, path: "/", capabilities: {}, logLevel: "warn" });
     browser = session;
     // WebKit stops animating a window that's covered, leaving a fade-in at opacity 0, which WebDriver reads as
-    // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; a
-    // recording keeps it, with the window in front.
-    if (!recording) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
+    // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; one
+    // played to be filmed or watched keeps it, with the window in front.
+    // WebDriver focuses what it clicks, so those also hide the keyboard's focus ring, which a mouse wouldn't bring up.
+    const css = paced ? ":focus-visible { outline: none !important; }" : "*, *::before, *::after { animation: none !important; transition: none !important; }";
+    await session.execute((css: string) => document.head.append(Object.assign(document.createElement("style"), { textContent: css })), css);
+    // A recording films each story once per theme, and a preview plays it in one.
+    if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
-    // In record mode (npm run record), the recorder films from here until close.
-    stopRecording = await startRecording(session, app.pid!, () => invoke(session, "plugin:window|set_focus", { label: "main" }));
+    // When a flow is filmed, the recorder films from here until close.
+    stopFilming = await startFilming(session, app.pid!, (command) => invoke(session, `plugin:window|${command}`, { label: "main" }));
   } catch (e) {
     await browser?.deleteSession().catch(() => {});
     await stop(app);
@@ -82,9 +86,9 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     home: profileLayout(dir).home,
     async close() {
       try {
-        await stopRecording();
+        await stopFilming();
       } finally {
-        // The app quits even when the recording failed, or the next flow finds it still running.
+        // The app quits even when filming failed, or the next flow finds it still running.
         await browser.deleteSession().catch(() => {});
         await stop(app);
       }
@@ -122,9 +126,9 @@ export async function invoke<T>(browser: Browser, cmd: string, args: Record<stri
 /**
  * The app, open for the current test on a freshly seeded profile connected to GitHub with the flows' token: the
  * core records the account, and the token goes where the app on the profile reads its secrets. When the test
- * finishes, however it ends, the app is closed and the profile removed.
+ * finishes, however it ends, the app is closed and the profile removed. `before` runs on the opened app before
+ * filming starts, to set the first frame (a list scrolled to its row).
  */
-/** `before` runs on the opened app before a recording starts, to set the first frame (a list scrolled to its row). */
 export async function freshApp(before?: (browser: Browser) => Promise<unknown>): Promise<RunningApp> {
   const token = flowsToken();
   // A short, fixed place, since the app shows its paths (and recordings film them); one flow runs at a time.
@@ -157,12 +161,42 @@ export async function freshApp(before?: (browser: Browser) => Promise<unknown>):
 export const button = (browser: Browser, name: string) =>
   browser.$(`//button[normalize-space(.)=${JSON.stringify(name)} or @aria-label=${JSON.stringify(name)}]`);
 
-/** Waits for a button, then clicks it; recording, the cursor travels there first. */
+/** Waits for a button, then clicks it, once the cursor has had time to travel there. */
 export async function press(browser: Browser, name: string): Promise<void> {
   const el = await button(browser, name);
-  await el.waitForClickable({ timeout: 15_000, timeoutMsg: `no clickable button "${name}"` });
-  await pointAt(browser, el);
+  const wait = { timeout: 15_000, timeoutMsg: `no clickable button "${name}"` };
+  await el.waitForExist(wait);
+  // Before asking whether it's clickable, which scrolls to it at once.
+  await scrollToMiddle(browser, el);
+  await el.waitForClickable(wait);
+  await pointAndNoteClick(browser, el);
   await el.click();
+  await settle();
+}
+
+/** Clicks a button the pointer already rests on, right where it is. */
+export async function pressHere(browser: Browser, name: string): Promise<void> {
+  const el = await button(browser, name);
+  await el.waitForClickable({ timeout: 15_000, timeoutMsg: `no clickable button "${name}"` });
+  clickHere();
+  await el.click();
+  await settle();
+}
+
+/** Opens one of the app's own menus (UiMenu), by its label, and picks the choice that starts with `choice`. */
+export async function choose(browser: Browser, label: string, choice: string): Promise<void> {
+  const field = await browser.$(`//button[@role="combobox"][@aria-label=${JSON.stringify(label)}]`);
+  await field.waitForClickable({ timeout: 15_000, timeoutMsg: `no menu labelled "${label}"` });
+  await pointAndNoteClick(browser, field);
+  await field.click();
+  const option = await browser.$(`//li[@role="option"][starts-with(normalize-space(.), ${JSON.stringify(choice)})]`);
+  await option.waitForClickable({ timeout: 15_000, timeoutMsg: `the "${label}" menu has no choice "${choice}"` });
+  await pointTo(browser, option);
+  // The pointer is drawn later, so the page is told it's there: a menu lights up the choice under it.
+  await browser.execute((el: HTMLElement) => void el.dispatchEvent(new MouseEvent("mousemove", { bubbles: true })), option as unknown as HTMLElement);
+  await settle();
+  clickHere();
+  await option.click();
   await settle();
 }
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { h } from "vue";
 import { components } from "../../assets/styleSources.ts";
 import UiCheckbox from "./UiCheckbox.vue";
+import UiMenu from "./UiMenu.vue";
 import UiRadio from "./UiRadio.vue";
 import UiSelect from "./UiSelect.vue";
 
@@ -83,5 +84,96 @@ describe("UiSelect", () => {
     expect(field.classes()).toContain("install-preview__source");
     expect(field.attributes("aria-label")).toBe("From");
     expect(field.element.hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("UiMenu", () => {
+  const options = [
+    { value: null, label: "every catalog" },
+    { value: "personal", label: "personal (3)" },
+    { value: "team", label: "team (9)" },
+  ];
+  const mountMenu = (modelValue: string | null = null) => mount(UiMenu, { props: { modelValue, options }, attrs: { "aria-label": "From" }, attachTo: document.body });
+  type Menu = ReturnType<typeof mountMenu>;
+  const field = (m: Menu) => m.find("[role=combobox]");
+  const items = (m: Menu) => m.findAll("[role=option]");
+  const press = async (m: Menu, ...keys: string[]) => {
+    for (const key of keys) await field(m).trigger("keydown", { key });
+  };
+  /** the choice the button tells a screen reader it has reached */
+  const reached = (m: Menu) => m.find(`[id="${field(m).attributes("aria-activedescendant")}"]`).text();
+  const picked = (m: Menu) => m.emitted("update:modelValue")?.flat();
+
+  it("opens on a click, on the choice in force, and sets the one clicked", async () => {
+    const menu = mountMenu("personal");
+    expect(field(menu).text()).toBe("personal (3)");
+    expect(field(menu).attributes()).toMatchObject({ "aria-label": "From", "aria-expanded": "false" });
+    expect(items(menu)).toHaveLength(0);
+
+    await field(menu).trigger("click");
+    expect(field(menu).attributes("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(field(menu).element);
+    expect(items(menu).map((o) => [o.text(), o.attributes("aria-selected")])).toEqual([["every catalog", "false"], ["personal (3)", "true"], ["team (9)", "false"]]);
+    expect(reached(menu)).toBe("personal (3)");
+
+    await items(menu)[2]!.trigger("click");
+    expect(picked(menu)).toEqual(["team"]);
+    expect(items(menu)).toHaveLength(0);
+    menu.unmount();
+  });
+
+  it("works by keyboard: arrows, Home and End stop at the ends, and Enter or Space picks", async () => {
+    const menu = mountMenu();
+    await press(menu, "ArrowDown");
+    expect(reached(menu)).toBe("every catalog");
+    await press(menu, "ArrowDown", "ArrowDown", "ArrowDown");
+    expect(reached(menu)).toBe("team (9)");
+    await press(menu, "Home", "ArrowUp");
+    expect(reached(menu)).toBe("every catalog");
+    await press(menu, "End", "Enter");
+    expect(picked(menu)).toEqual(["team"]);
+    // It opens again on what was just picked.
+    await press(menu, "ArrowDown", "ArrowUp", " ");
+    expect(picked(menu)).toEqual(["team", "personal"]);
+    menu.unmount();
+  });
+
+  it("finds a choice by typing, open or not", async () => {
+    const menu = mountMenu();
+    await press(menu, "t");
+    expect(reached(menu)).toBe("team (9)");
+    await press(menu, "Escape");
+    expect(items(menu)).toHaveLength(0);
+    menu.unmount();
+  });
+
+  it("keeps the keys when a press on it is let go elsewhere", async () => {
+    const menu = mountMenu();
+    await field(menu).trigger("click");
+    for (const target of [items(menu)[1]!.element, menu.find("[role=listbox]").element, field(menu).element]) {
+      const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+      target.dispatchEvent(press);
+      // Which is what stops a browser from moving the focus.
+      expect(press.defaultPrevented).toBe(true);
+    }
+    menu.unmount();
+  });
+
+  it("closes without choosing on Escape, Tab, a second click and a click elsewhere", async () => {
+    const menu = mountMenu();
+    const closers = [
+      () => press(menu, "ArrowDown", "Escape"),
+      () => press(menu, "ArrowDown", "Tab"),
+      () => field(menu).trigger("click"),
+      async () => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })),
+    ];
+    for (const close of closers) {
+      await field(menu).trigger("click");
+      await close();
+      await menu.vm.$nextTick();
+      expect(items(menu)).toHaveLength(0);
+    }
+    expect(picked(menu)).toBeUndefined();
+    menu.unmount();
   });
 });

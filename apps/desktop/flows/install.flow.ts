@@ -1,31 +1,53 @@
-// Install a skill from the catalog, through its preview.
+// Install a skill from the catalog, through its preview. Also the showcase's install story, whose scenes and captions
+// are in showcase/stories/install/story.json.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { freshApp, press, sees } from "./app.ts";
-import { chapter, linger, read } from "./recording.ts";
+import { choose, freshApp, press, pressHere, sees } from "./app.ts";
+import { linger, scene, scrollToMiddle, scrollUnderPointer, shot } from "./on-camera.ts";
+import { read } from "./timing.ts";
+
+const row = (status: string) =>
+  `//li[contains(@class, "entry-list__row")][.//span[normalize-space(.)="test-first"]][.//span[contains(@class, "entry-list__status")][normalize-space(.)="${status}"]]`;
 
 describe("install a skill", () => {
-  it("previews what goes where, then installs test-first", async () => {
-    // test-first is below the fold, so the recording opens on the list already scrolled to it.
-    const app = await freshApp(async (b) => {
-      const row = await b.$('[aria-label="Open test-first"]');
-      await row.waitForExist({ timeout: 15_000 });
-      await row.scrollIntoView({ block: "center" });
-    });
+  it("previews what goes where, installs test-first, then finds it installed in the list", async () => {
+    // The film opens on the top of the list, once it's there.
+    const app = await freshApp((b) => b.$('[aria-label="Open test-first"]').waitForExist({ timeout: 15_000 }));
     const b = app.browser;
     const dest = join(app.home, ".claude/skills/test-first/SKILL.md");
 
-    await chapter(b, "Install a skill", "See what goes where before anything is written");
-    await press(b, "Open test-first");
-    await linger(read.page);
+    await scene("browse");
+    await choose(b, "From", "team");
+    await linger(read.peek);
+    const missing = await b.$(row("not installed"));
+    await missing.waitForExist({ timeout: 15_000, timeoutMsg: "the team catalog doesn't show test-first as not installed" });
+    await scrollUnderPointer(b, await b.$('[aria-label="Open test-first"]'), await missing.$(".entry-list__status"));
+
+    await scene("source");
+    await pressHere(b, "Open test-first");
+    await b.$(".entry-detail__origin").waitForExist({ timeout: 15_000, timeoutMsg: "test-first's page never showed its source" });
+    await linger(read.glance);
+
+    await scene("preview");
     await press(b, "Install and set up");
     await sees(b, "Nothing has been written yet");
     expect(existsSync(dest)).toBe(false);
-    await linger(read.review);
+    await shot("install");
+    await linger(read.glance);
 
+    await scene("installed");
     await press(b, "Install test-first");
     await sees(b, "Installed 1 item");
+    await linger(read.peek);
     expect(existsSync(dest)).toBe(true);
+
+    await scene("listed");
+    await press(b, "Done");
+    // Still narrowed to the team catalog, as it was left.
+    const installed = await b.$(row("installed"));
+    await installed.waitForExist({ timeout: 15_000, timeoutMsg: "the list doesn't show test-first as installed" });
+    await scrollToMiddle(b, installed);
+    await linger(read.peek);
   });
 });
