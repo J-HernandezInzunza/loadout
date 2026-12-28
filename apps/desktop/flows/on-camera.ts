@@ -99,13 +99,19 @@ export async function bringIntoView(browser: Browser, el: Placed, block: "neares
   }, el as unknown as HTMLElement, block);
 }
 
-/** Leaves the pointer the time to get to just under an element, to show it without covering it. */
-export async function pointUnder(el: Placed): Promise<void> {
+/** Leaves the pointer the time to get to just under an element's text, to show it without covering it. */
+export async function pointUnder(browser: Browser, el: Placed): Promise<void> {
   if (!paced) return;
-  const { x, y } = await el.getLocation();
-  const { width, height } = await el.getSize();
+  await bringIntoView(browser, el);
+  // The text's own middle, since an element can be far wider than what it says.
+  const { x, y } = await browser.execute((el: HTMLElement) => {
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const { left, width } = text.getBoundingClientRect();
+    return { x: left + width / 2, y: el.getBoundingClientRect().bottom };
+  }, el as unknown as HTMLElement);
   await pause(timing.glide);
-  cue({ point: { x: x + width / 2, y: y + height + 2 } });
+  cue({ point: { x, y: y + 2 } });
 }
 
 /** Leaves the pointer the time to get to the element's centre, notes the click, and leaves the click to the caller. */
@@ -125,7 +131,10 @@ export const settle = () => (paced ? pause(timing.settle) : Promise.resolve());
 /** A page held on screen before the next step, for one of `read`'s times; nothing at full speed. */
 export const linger = (ms: number) => (paced ? pause(ms) : Promise.resolve());
 
-/** Marks where one of the story's scenes starts. Its caption is in showcase/stories/<flow>/story.json. */
+/**
+ * Marks where one of the story's scenes starts: its caption, in showcase/stories/<flow>/story.json, lights up here. It
+ * goes before the step the caption is about, so whoever watches reads what's coming and then sees it happen.
+ */
 export async function scene(id: string): Promise<void> {
   if (!paced) return;
   const { scenes } = readStory(process.env.RECORD_STORY!);

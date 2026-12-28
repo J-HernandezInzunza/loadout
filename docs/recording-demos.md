@@ -33,6 +33,21 @@ Loadout's data.
 
 To add, remove or rename a scene, change it in both the flow and `story.json`, in the same order.
 
+**The caption comes first, then what it describes.** Each scene in a flow is written in this order:
+
+```ts
+await scene("preview");                  // the caption lights up: "See every change before anything is written"
+await press(b, "Install and set up");    // then what it says happens
+await sees(b, "Nothing has been written yet");
+await linger(read.glance);               // time to read what came up
+await pointUnder(b, destination);        // the pointer rests on what the caption is about
+```
+
+- A click that comes just before a `scene` belongs to the caption before it. If that's not what it describes, move it below.
+- A scene with nothing to click still shows something: `pointUnder` what its caption is about.
+- A `linger` works inside a scene, between two steps. At the very end of one it changes nothing, except in the last: from
+  there to the next caption, the site's own rhythm takes over (`npm run showcase:preview -- loadout` in `tools-showcase`).
+
 ## 1. A new machine, once
 
 **The repo and its toolchain** (CONTRIBUTING.md, Setup):

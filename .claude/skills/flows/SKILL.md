@@ -55,11 +55,13 @@ Done when it prints `Recorded <story> to showcase/recorded/`. The captions and p
    `app.ts` and `on-camera.ts`:
    - `press(b, name)`: a button by its text or `aria-label` (a list row's is `Open <entry>`). It finds
      buttons only, so a heading of the same text never matches.
-   - Any other control (a checkbox, a select): find it with `b.$(…)` and `waitForClickable`, then
+   - `choose(b, label, value)`: a menu's choice, by the menu's label. The system's own menu never opens on film.
+   - Any other control (a checkbox): find it with `b.$(…)` and `waitForClickable`, then
      `pointAt(b, el)`, click, `settle()`, so recordings show the cursor reach it.
    - `sees(b, text)`: waits for text anywhere on the page, the Commands log included. To show something
      is in one list, read that list's element text instead.
-   - In a story, `scene(id)` marks where each scene in `story.json` starts, `shot(name)` a moment to keep as a
+   - In a story, `scene(id)` marks where each scene in `story.json` starts: before the step its caption describes, never
+     after it. `pointUnder(b, el)` rests the pointer on what a scene is about, `shot(name)` a moment to keep as a
      screenshot, and `linger(read.…)` holds a page long enough to read. `npm run record:preview -- <story>` plays it
      at the pace it's filmed, and saves nothing.
    - What the app wrote, checked on disk under `app.home`, the profile's home.

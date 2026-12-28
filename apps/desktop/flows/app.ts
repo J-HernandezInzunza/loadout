@@ -172,6 +172,27 @@ export async function press(browser: Browser, name: string): Promise<void> {
   await settle();
 }
 
+/**
+ * Chooses from a menu by its label. The menu that opens is the system's own, which WebDriver can't reach, so the
+ * field changes at the click without one.
+ */
+export async function choose(browser: Browser, label: string, value: string): Promise<void> {
+  const menu = await browser.$(`//label[starts-with(normalize-space(.), ${JSON.stringify(label)})]//select`);
+  await menu.waitForClickable({ timeout: 15_000, timeoutMsg: `no menu labelled "${label}"` });
+  await pointAt(browser, menu);
+  const chosen = await browser.execute(
+    (menu: HTMLSelectElement, value: string) => {
+      menu.value = value;
+      menu.dispatchEvent(new Event("change", { bubbles: true }));
+      return menu.value;
+    },
+    menu as unknown as HTMLSelectElement,
+    value,
+  );
+  if (chosen !== value) throw new Error(`the "${label}" menu has no choice "${value}"`);
+  await settle();
+}
+
 /** Waits for text anywhere on the page. */
 export async function sees(browser: Browser, text: string, timeout = 30_000): Promise<void> {
   await browser.waitUntil(async () => ((await browser.$("body").getText()) ?? "").includes(text), { timeout, timeoutMsg: `"${text}" never showed` });
