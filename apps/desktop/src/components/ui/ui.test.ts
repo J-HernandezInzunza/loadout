@@ -132,8 +132,9 @@ describe("UiMenu", () => {
     expect(reached(menu)).toBe("every catalog");
     await press(menu, "End", "Enter");
     expect(picked(menu)).toEqual(["team"]);
-    await press(menu, "ArrowUp", "ArrowDown", " ");
-    expect(picked(menu)).toHaveLength(2);
+    // It opens again on what was just picked.
+    await press(menu, "ArrowDown", "ArrowUp", " ");
+    expect(picked(menu)).toEqual(["team", "personal"]);
     menu.unmount();
   });
 
