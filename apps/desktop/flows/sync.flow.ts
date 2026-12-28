@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { linger, pointAt, pointUnder, scene, settle, shot } from "./on-camera.ts";
+import { linger, pointAt, scene, settle, shot } from "./on-camera.ts";
 import { read } from "./timing.ts";
 
 const listed = (name: string) => `//li[contains(@class, "sync__item")][.//span[normalize-space(.)="${name}"]]`;
@@ -27,9 +27,7 @@ describe("sync installed entries", () => {
 
     await scene("updates");
     await shot("sync");
-    await pointUnder(b, await waiting.$(".status-chip"));
     await linger(read.glance);
-    await pointUnder(b, await b.$(`${listed("code-review")}//span[contains(@class, "status-chip")]`));
 
     await scene("changes");
     const view = await b.$(`${listed("code-review")}//button[normalize-space(.)="View changes"]`);
@@ -40,9 +38,8 @@ describe("sync installed entries", () => {
     const removed = await b.$('//span[contains(@class, "diff-file__line--del")][contains(., "End with a one-line verdict")]');
     await removed.waitForExist({ timeout: 15_000, timeoutMsg: "the diff doesn't show code-review's edit as removed" });
     await linger(read.glance);
-    await pointUnder(b, removed);
-    await linger(read.peek);
     await press(b, "Close");
+    await linger(read.peek);
 
     await scene("sync");
     // A checkbox, which press can't reach: code-review's local edits are what Sync would discard.
@@ -54,7 +51,6 @@ describe("sync installed entries", () => {
     await sees(b, "Synced 2 skills");
 
     await scene("synced");
-    await pointUnder(b, await b.$(".sync__headline"));
     await linger(read.glance);
     expect(readFileSync(copy, "utf8")).toContain(newLine);
   });

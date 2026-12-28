@@ -6,7 +6,7 @@ import { createLibrary } from "@loadout/core";
 import { onTestFinished } from "vitest";
 import { remote } from "webdriverio";
 import { initProfile, profileHost, profileLayout, seedProfile, setProfileSecret, startApp } from "./profile.ts";
-import { bringIntoView, paced, pointAt, settle, startFilming } from "./on-camera.ts";
+import { clickHere, paced, pointAt, pointTo, scrollToMiddle, settle, startFilming } from "./on-camera.ts";
 import { flowsToken } from "./token.ts";
 
 const port = 4445;
@@ -68,7 +68,9 @@ export async function openApp(dir: string, before?: (browser: Browser) => Promis
     // WebKit stops animating a window that's covered, leaving a fade-in at opacity 0, which WebDriver reads as
     // not displayed. Flows check behavior, so they run without motion, as the app does under reduced motion; one
     // played to be filmed or watched keeps it, with the window in front.
-    if (!paced) await session.execute(() => document.head.append(Object.assign(document.createElement("style"), { textContent: "*, *::before, *::after { animation: none !important; transition: none !important; }" })));
+    // WebDriver focuses what it clicks, so those also hide the keyboard's focus ring, which a mouse wouldn't bring up.
+    const css = paced ? ":focus-visible { outline: none !important; }" : "*, *::before, *::after { animation: none !important; transition: none !important; }";
+    await session.execute((css: string) => document.head.append(Object.assign(document.createElement("style"), { textContent: css })), css);
     // A recording films each story once per theme, and a preview plays it in one.
     if (process.env.RECORD_THEME) await invoke(session, "plugin:app|set_app_theme", { theme: process.env.RECORD_THEME });
     await before?.(session);
@@ -165,31 +167,36 @@ export async function press(browser: Browser, name: string): Promise<void> {
   const wait = { timeout: 15_000, timeoutMsg: `no clickable button "${name}"` };
   await el.waitForExist(wait);
   // Before asking whether it's clickable, which scrolls to it at once.
-  await bringIntoView(browser, el);
+  await scrollToMiddle(browser, el);
   await el.waitForClickable(wait);
   await pointAt(browser, el);
   await el.click();
   await settle();
 }
 
-/**
- * Chooses from a menu by its label. The menu that opens is the system's own, which WebDriver can't reach, so the
- * field changes at the click without one.
- */
-export async function choose(browser: Browser, label: string, value: string): Promise<void> {
-  const menu = await browser.$(`//label[starts-with(normalize-space(.), ${JSON.stringify(label)})]//select`);
-  await menu.waitForClickable({ timeout: 15_000, timeoutMsg: `no menu labelled "${label}"` });
-  await pointAt(browser, menu);
-  const chosen = await browser.execute(
-    (menu: HTMLSelectElement, value: string) => {
-      menu.value = value;
-      menu.dispatchEvent(new Event("change", { bubbles: true }));
-      return menu.value;
-    },
-    menu as unknown as HTMLSelectElement,
-    value,
-  );
-  if (chosen !== value) throw new Error(`the "${label}" menu has no choice "${value}"`);
+/** Clicks a button the pointer already rests on, right where it is. */
+export async function pressHere(browser: Browser, name: string): Promise<void> {
+  const el = await button(browser, name);
+  await el.waitForClickable({ timeout: 15_000, timeoutMsg: `no clickable button "${name}"` });
+  clickHere();
+  await el.click();
+  await settle();
+}
+
+/** Opens one of the app's own menus (UiMenu), by its label, and picks the choice that starts with `choice`. */
+export async function choose(browser: Browser, label: string, choice: string): Promise<void> {
+  const field = await browser.$(`//button[@role="combobox"][@aria-label=${JSON.stringify(label)}]`);
+  await field.waitForClickable({ timeout: 15_000, timeoutMsg: `no menu labelled "${label}"` });
+  await pointAt(browser, field);
+  await field.click();
+  const option = await browser.$(`//li[@role="option"][starts-with(normalize-space(.), ${JSON.stringify(choice)})]`);
+  await option.waitForClickable({ timeout: 15_000, timeoutMsg: `the "${label}" menu has no choice "${choice}"` });
+  await pointTo(browser, option);
+  // The pointer is drawn later, so the page is told it's there: a menu lights up the choice under it.
+  await browser.execute((el: HTMLElement) => void el.dispatchEvent(new MouseEvent("mousemove", { bubbles: true })), option as unknown as HTMLElement);
+  await settle();
+  clickHere();
+  await option.click();
   await settle();
 }
 

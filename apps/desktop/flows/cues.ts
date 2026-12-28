@@ -6,8 +6,8 @@ interface Place {
   y: number;
 }
 
-/** `point` is where the pointer goes without clicking. */
-export type CueKind = { scene: string } | { shot: string } | { click: Place } | { point: Place };
+/** `point` is where the pointer goes without clicking, and `hold` how many seconds a page is held to be read. */
+export type CueKind = { scene: string } | { shot: string } | { click: Place } | { point: Place } | { hold: number };
 
 /** As a flow notes them: wall-clock times, and places in the page's own pixels. */
 export interface RawCues {

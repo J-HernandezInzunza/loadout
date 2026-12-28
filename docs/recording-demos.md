@@ -40,13 +40,14 @@ await scene("preview");                  // the caption lights up: "See every ch
 await press(b, "Install and set up");    // then what it says happens
 await sees(b, "Nothing has been written yet");
 await linger(read.glance);               // time to read what came up
-await pointUnder(b, destination);        // the pointer rests on what the caption is about
 ```
 
 - A click that comes just before a `scene` belongs to the caption before it. If that's not what it describes, move it below.
-- A scene with nothing to click still shows something: `pointUnder` what its caption is about.
-- A `linger` works inside a scene, between two steps. At the very end of one it changes nothing, except in the last: from
-  there to the next caption, the site's own rhythm takes over (`npm run showcase:preview -- loadout` in `tools-showcase`).
+- **The pointer only moves to get to its next click.** It never points things out: the caption does that. When the next
+  click is in a list, `scrollUnderPointer` rests the pointer on it and `pressHere` clicks it right there.
+- A scene with nothing to click is a `linger`, so its page can be read.
+- A `linger` at the end of a scene is time to read before the next caption. The waits around a caption are otherwise the
+  site's own (`npm run showcase:preview -- loadout` in `tools-showcase`), so a shorter one than those changes nothing.
 
 ## 1. A new machine, once
 

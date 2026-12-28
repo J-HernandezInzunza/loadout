@@ -84,52 +84,108 @@ interface Placed {
   getSize(): Promise<{ width: number; height: number }>;
 }
 
-/** Scrolls an element smoothly into view, or to the middle of it, and waits for it to stop: a click would jump there. */
-export async function bringIntoView(browser: Browser, el: Placed, block: "nearest" | "center" = "nearest"): Promise<void> {
-  if (!paced) return;
-  await browser.execute(async (el: HTMLElement, block: "nearest" | "center") => {
-    el.scrollIntoView({ behavior: "smooth", block });
-    let top = NaN;
-    for (let still = 0; still < 6; ) {
-      await new Promise(requestAnimationFrame);
-      const now = el.getBoundingClientRect().top;
-      still = now === top ? still + 1 : 0;
-      top = now;
-    }
-  }, el as unknown as HTMLElement, block);
-}
+/** Where the pointer last went, in the page. */
+let pointer: { x: number; y: number } | undefined;
 
-/** Leaves the pointer the time to get to just under an element's text, to show it without covering it. */
-export async function pointUnder(browser: Browser, el: Placed): Promise<void> {
-  if (!paced) return;
-  await bringIntoView(browser, el);
-  // The text's own middle, since an element can be far wider than what it says.
-  const { x, y } = await browser.execute((el: HTMLElement) => {
-    const text = document.createRange();
-    text.selectNodeContents(el);
-    const { left, width } = text.getBoundingClientRect();
-    return { x: left + width / 2, y: el.getBoundingClientRect().bottom };
-  }, el as unknown as HTMLElement);
-  await pause(timing.glide);
-  cue({ point: { x, y: y + 2 } });
-}
-
-/** Leaves the pointer the time to get to the element's centre, notes the click, and leaves the click to the caller. */
-export async function pointAt(browser: Browser, el: Placed): Promise<void> {
-  if (!paced) return;
-  await bringIntoView(browser, el);
-  await pause(timing.scroll);
+const middleOf = async (el: Placed) => {
   const { x, y } = await el.getLocation();
   const { width, height } = await el.getSize();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+
+/**
+ * How far the list around an element has to scroll to bring it to the middle, or as near as the list goes: where
+ * WebDriver's own click would put it, in one jump. With a time, in ms, the list also starts scrolling there.
+ */
+const distanceToMiddle = (browser: Browser, el: Placed, ms = 0) =>
+  browser.execute(
+    (el: HTMLElement, ms: number) => {
+      const scrolls = (box: HTMLElement) => box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY);
+      let list = el.parentElement;
+      while (list && !scrolls(list)) list = list.parentElement;
+      if (!list) return 0;
+      const box = list;
+      const row = el.getBoundingClientRect();
+      const wanted = row.top + row.height / 2 - (box.getBoundingClientRect().top + box.clientHeight / 2);
+      const from = box.scrollTop;
+      const distance = Math.min(Math.max(wanted, -from), box.scrollHeight - box.clientHeight - from);
+      const start = performance.now();
+      const step = () => {
+        const done = Math.min(1, (performance.now() - start) / ms);
+        // Slow at both ends, as a hand on a trackpad scrolls.
+        box.scrollTop = from + (distance * (1 - Math.cos(Math.PI * done))) / 2;
+        if (done < 1) requestAnimationFrame(step);
+      };
+      if (ms > 0 && Math.abs(distance) >= 1) requestAnimationFrame(step);
+      return distance;
+    },
+    el as unknown as HTMLElement,
+    ms,
+  );
+
+/** Scrolls an element to the middle of its list, at the pace timing.ts sets. */
+export async function scrollToMiddle(browser: Browser, el: Placed): Promise<void> {
+  if (!paced) return;
+  const distance = await distanceToMiddle(browser, el, timing.scrolling);
+  // The script returns as the scroll starts, so it's given its time here, and a moment to finish.
+  if (Math.abs(distance) >= 1) await pause(timing.scrolling + 100);
+}
+
+/**
+ * Takes the pointer to where an element's text will be, just under it, then scrolls the list until it's there. `row`
+ * is what gets clicked next, with `pressHere`, so it's what the list is scrolled to.
+ */
+export async function scrollUnderPointer(browser: Browser, row: Placed, text: Placed): Promise<void> {
+  if (!paced) return;
+  const distance = await distanceToMiddle(browser, row);
+  const { x, y } = await middleOf(text);
+  const { height } = await text.getSize();
   await pause(timing.glide);
-  cue({ click: { x: x + width / 2, y: y + height / 2 } });
+  pointer = { x, y: y + height / 2 - distance + 2 };
+  cue({ point: pointer });
+  await pause(timing.settle);
+  await scrollToMiddle(browser, row);
+}
+
+/** Leaves the pointer the time to get to the element's centre, without clicking. */
+export async function pointTo(browser: Browser, el: Placed): Promise<void> {
+  if (!paced) return;
+  await scrollToMiddle(browser, el);
+  await pause(timing.scroll);
+  pointer = await middleOf(el);
+  await pause(timing.glide);
+  cue({ point: pointer });
+}
+
+/** The same, and notes the click, which is left to the caller. */
+export async function pointAt(browser: Browser, el: Placed): Promise<void> {
+  if (!paced) return;
+  await scrollToMiddle(browser, el);
+  await pause(timing.scroll);
+  pointer = await middleOf(el);
+  await pause(timing.glide);
+  cue({ click: pointer });
+}
+
+/** Notes a click where the pointer already is. */
+export function clickHere(): void {
+  if (!paced) return;
+  if (!pointer) throw new Error("the pointer hasn't been anywhere yet, so it can't click where it is");
+  cue({ click: pointer });
 }
 
 /** After a click: time for the change to land on screen. */
 export const settle = () => (paced ? pause(timing.settle) : Promise.resolve());
 
-/** A page held on screen before the next step, for one of `read`'s times; nothing at full speed. */
-export const linger = (ms: number) => (paced ? pause(ms) : Promise.resolve());
+/**
+ * A page held on screen before the next step, for one of `read`'s times; nothing at full speed. It's noted for the
+ * site, which sets the waits between two scenes itself and would otherwise cut this one short.
+ */
+export async function linger(ms: number): Promise<void> {
+  if (!paced) return;
+  cue({ hold: ms / 1000 });
+  await pause(ms);
+}
 
 /**
  * Marks where one of the story's scenes starts: its caption, in showcase/stories/<flow>/story.json, lights up here. It

@@ -8,6 +8,8 @@ export const timing = {
   lead: 400,
   /** a scene opening, for its caption to be read before anything moves */
   scene: 1200,
+  /** a list scrolling to what's picked in it */
+  scrolling: 700,
   /** an element at rest in view before the cursor sets off */
   scroll: 450,
   /** the cursor travelling to what it clicks. It's the time the site's pointer has to get there: 750 */

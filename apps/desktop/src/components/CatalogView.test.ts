@@ -20,7 +20,8 @@ type Wrapper = Awaited<ReturnType<typeof mountList>>["wrapper"];
 const names = (w: Wrapper) => w.findAll(".entry-list__name").map((n) => n.text());
 const button = (w: Wrapper, text: string) => w.findAll("button").find((b) => b.text() === text);
 const from = async (w: Wrapper, id: string) => {
-  await w.find(".toolbar__from select").setValue(id);
+  await w.find(".toolbar__from [role=combobox]").trigger("click");
+  await w.findAll(".toolbar__from [role=option]").find((o) => o.text().startsWith(`${id} (`))!.trigger("click");
   await flushPromises();
 };
 const show = async (w: Wrapper, state: string) => {
@@ -31,7 +32,11 @@ const browse = async (w: Wrapper, label: string) => {
   await w.findAll(".sidebar__item").find((b) => b.text().startsWith(label))!.trigger("click");
   await flushPromises();
 };
-const fromOptions = (w: Wrapper) => w.findAll(".toolbar__from option").map((o) => o.text());
+const fromShown = (w: Wrapper) => w.find(".toolbar__from [role=combobox]").text();
+const fromOptions = async (w: Wrapper) => {
+  await w.find(".toolbar__from [role=combobox]").trigger("click");
+  return w.findAll(".toolbar__from [role=option]").map((o) => o.text());
+};
 const itemText = (b: ReturnType<Wrapper["find"]>) => b.findAll("span").map((t) => t.text()).join(" ");
 const states = (w: Wrapper) => w.findAll(".toolbar__state button").map((b) => b.text().replace(/\s+/g, " "));
 
@@ -79,7 +84,7 @@ describe("UI-10: the list header and the sidebar", () => {
     await flushPromises();
 
     expect(wrapper.find("h1").text()).toBe("Skills");
-    expect((wrapper.find(".toolbar__from select").element as HTMLSelectElement).value).toBe("team");
+    expect(fromShown(wrapper)).toBe("team (9)");
     expect((wrapper.find("input[type=search]").element as HTMLInputElement).value).toBe("lint");
     expect(names(wrapper)).toEqual(["lint"]);
   });
@@ -112,12 +117,12 @@ describe("UI-13: From and the state", () => {
   it("offers every catalog, then each with its count (not loaded when skipped), and Disabled only while something is off", async () => {
     const skipped = catalogRow({ id: "old", precedence: 3, entries: null, skipped: "not cloned yet" });
     const { wrapper } = await mountList({ ...seededState(), catalogs: [...seededState().catalogs, skipped] });
-    expect(fromOptions(wrapper)).toEqual(["every catalog", "personal (3)", "team (9)", "old (not loaded)"]);
+    expect(await fromOptions(wrapper)).toEqual(["every catalog", "personal (3)", "team (9)", "old (not loaded)"]);
     expect(states(wrapper)).toEqual(["Any", "Installed", "Not installed", "Disabled 1"]);
 
     const none = await mountList({ catalogs: [catalogRow()], entries: [installedRecord("installed", { name: "a" })] });
     expect(states(none.wrapper)).toEqual(["Any", "Installed", "Not installed"]);
-    expect(fromOptions(none.wrapper)).toEqual(["every catalog", "personal (0)"]);
+    expect(await fromOptions(none.wrapper)).toEqual(["every catalog", "personal (0)"]);
   });
 
   it("shows only what is off as Disabled, and falls back to Any once nothing is", async () => {
@@ -147,7 +152,7 @@ describe("UI-13: From and the state", () => {
     library.state.catalogs = library.state.catalogs.filter((c) => c.id !== "team");
     await useCatalogStore().reload();
     await flushPromises();
-    expect((wrapper.find(".toolbar__from select").element as HTMLSelectElement).value).toBe("");
+    expect(fromShown(wrapper)).toBe("every catalog");
   });
 
   it("stays on its choice when a load fails, rather than reading the empty list as nothing being off", async () => {

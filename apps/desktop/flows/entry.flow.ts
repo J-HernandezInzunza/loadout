@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { demoRepo } from "@loadout/sandbox";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { linger, pointUnder, scene } from "./on-camera.ts";
+import { linger, scene } from "./on-camera.ts";
 import { read } from "./timing.ts";
 import { flowsToken } from "./token.ts";
 
@@ -54,22 +54,18 @@ describe("an installed copy on its entry page", () => {
     await b.$(".busy").waitForExist({ reverse: true, timeout: 15_000, timeoutMsg: "code-review's page is still loading" });
 
     await scene("edited");
-    const edited = await b.$('//span[contains(@class, "status-chip")][normalize-space(.)="edited locally"]');
-    await edited.waitForExist({ timeout: 15_000, timeoutMsg: "code-review's page doesn't say it was edited" });
-    await pointUnder(b, edited);
+    await b.$('//span[contains(@class, "status-chip")][normalize-space(.)="edited locally"]').waitForExist({ timeout: 15_000, timeoutMsg: "code-review's page doesn't say it was edited" });
+    await linger(read.glance);
 
     await scene("review");
     await press(b, "Send edits back");
-    const added = await b.$('//span[contains(@class, "diff-file__line--add")][contains(., "End with a one-line verdict")]');
-    await added.waitForExist({ timeout: 30_000, timeoutMsg: "the diff doesn't show code-review's edit as added" });
+    await sees(b, "+End with a one-line verdict: ship, fix first, or discuss.");
     await linger(read.review);
-    await pointUnder(b, added);
 
     await scene("sent");
     await press(b, "Push and open a pull request");
     await sees(b, "Pull request opened.", 60_000);
-    await linger(read.glance);
-    await pointUnder(b, await b.$(".copies__outcome"));
+    await linger(read.page);
     const branch = /From (library\/update-code-review-\S+)\./.exec(await b.$("body").getText())?.[1];
     expect((await openPulls()).filter((p) => p.head.ref === branch)).toHaveLength(1);
 
@@ -82,7 +78,6 @@ describe("an installed copy on its entry page", () => {
     await sees(b, "The catalog entry is still listed.");
 
     await scene("removed");
-    await pointUnder(b, await b.$(".copies__outcome"));
     await linger(read.glance);
   });
 });

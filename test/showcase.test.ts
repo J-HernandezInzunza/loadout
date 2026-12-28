@@ -51,4 +51,9 @@ describe("cueSheet", () => {
     const { cues } = cueSheet({ ...raw, cues: [{ at: 12_000, point: { x: 275, y: 162 } }] }, film);
     expect(cues).toEqual([{ t: 2, point: { x: 0.25, y: 0.25 } }]);
   });
+
+  it("passes on how long a page is held to be read", () => {
+    const { cues } = cueSheet({ ...raw, cues: [{ at: 12_000, hold: 0.5 }] }, film);
+    expect(cues).toEqual([{ t: 2, hold: 0.5 }]);
+  });
 });
