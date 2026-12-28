@@ -11,7 +11,7 @@ export const timing = {
   /** a list scrolling to what's picked in it */
   scrolling: 700,
   /** an element at rest in view before the cursor sets off */
-  scroll: 450,
+  afterScroll: 450,
   /** the cursor travelling to what it clicks. It's the time the site's pointer has to get there: 750 */
   glide: 750,
   /** after a click, for the change to land before the next step */

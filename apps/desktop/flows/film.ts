@@ -12,9 +12,9 @@ import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Mode } from "./on-camera.ts";
+import { repo } from "./profile.ts";
 import type { Theme } from "./story.ts";
 
-export const repo = fileURLToPath(new URL("../../..", import.meta.url));
 const flows = fileURLToPath(new URL(".", import.meta.url));
 const recorder = join(repo, "apps/desktop/demo/.bin/recorder");
 const recorderSource = join(flows, "recorder/recorder.swift");

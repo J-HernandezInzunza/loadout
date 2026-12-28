@@ -1,6 +1,7 @@
-// The showcase contract (showcase/): the stories listed there are filmed here, and the site shows their words, so each needs a
-// flow that plays its scenes, and a caption and alt text for everything shown.
-import { existsSync, readFileSync } from "node:fs";
+// The showcase contract (showcase/): the stories there are filmed here, and the site shows their words, so each needs a
+// flow that plays its scenes, and a caption and alt text for everything shown. That goes for one that showcase.json
+// doesn't list too, so it's ready to come back.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { cueSheet } from "../apps/desktop/flows/cues.ts";
@@ -8,6 +9,7 @@ import { readShowcase, readStory } from "../apps/desktop/flows/story.ts";
 
 const path = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const showcase = readShowcase();
+const stories = readdirSync(path("showcase/stories"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 
 describe("showcase/", () => {
   it("names a record command that exists", () => {
@@ -15,7 +17,11 @@ describe("showcase/", () => {
     expect(Object.keys(scripts).map((name) => `npm run ${name}`)).toContain(showcase.record);
   });
 
-  it.each(showcase.stories)("the %s story is played by its flow, scene by scene", (id) => {
+  it("lists only stories that are there", () => {
+    expect(showcase.stories.filter((id) => !stories.includes(id))).toEqual([]);
+  });
+
+  it.each(stories)("the %s story is played by its flow, scene by scene", (id) => {
     const flow = path(`apps/desktop/flows/${id}.flow.ts`);
     expect(existsSync(flow)).toBe(true);
     const source = readFileSync(flow, "utf8");
@@ -25,7 +31,7 @@ describe("showcase/", () => {
     expect(played(/\bshot\("([^"]+)"\)/g)).toEqual(shots.map((s) => s.name));
   });
 
-  it.each(showcase.stories)("the %s story has every word the site shows", (id) => {
+  it.each(stories)("the %s story has every word the site shows", (id) => {
     const { title, scenes, shots = [] } = readStory(id);
     const words = [title, ...scenes.map((s) => s.caption), ...shots.map((s) => s.alt)];
     expect(words.filter((w) => !w?.trim())).toEqual([]);

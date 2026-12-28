@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freshApp, press, sees } from "./app.ts";
-import { linger, pointAt, scene, settle, shot } from "./on-camera.ts";
+import { linger, pointAndNoteClick, scene, settle, shot } from "./on-camera.ts";
 import { read } from "./timing.ts";
 
 const listed = (name: string) => `//li[contains(@class, "sync__item")][.//span[normalize-space(.)="${name}"]]`;
@@ -32,7 +32,7 @@ describe("sync installed entries", () => {
     await scene("changes");
     const view = await b.$(`${listed("code-review")}//button[normalize-space(.)="View changes"]`);
     await view.waitForClickable({ timeout: 15_000, timeoutMsg: "code-review has no View changes button" });
-    await pointAt(b, view);
+    await pointAndNoteClick(b, view);
     await view.click();
     await settle();
     const removed = await b.$('//span[contains(@class, "diff-file__line--del")][contains(., "End with a one-line verdict")]');
@@ -44,7 +44,7 @@ describe("sync installed entries", () => {
     await scene("sync");
     // A checkbox, which press can't reach: code-review's local edits are what Sync would discard.
     const overwrite = await b.$('//label[contains(., "Overwrite 1 locally edited copy")]//input');
-    await pointAt(b, overwrite);
+    await pointAndNoteClick(b, overwrite);
     await overwrite.click();
     await settle();
     await press(b, "Sync 2 entries");

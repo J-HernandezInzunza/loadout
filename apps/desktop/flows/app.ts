@@ -6,7 +6,7 @@ import { createLibrary } from "@loadout/core";
 import { onTestFinished } from "vitest";
 import { remote } from "webdriverio";
 import { initProfile, profileHost, profileLayout, seedProfile, setProfileSecret, startApp } from "./profile.ts";
-import { clickHere, paced, pointAt, pointTo, scrollToMiddle, settle, startFilming } from "./on-camera.ts";
+import { clickHere, paced, pointAndNoteClick, pointTo, scrollToMiddle, settle, startFilming } from "./on-camera.ts";
 import { flowsToken } from "./token.ts";
 
 const port = 4445;
@@ -126,9 +126,9 @@ export async function invoke<T>(browser: Browser, cmd: string, args: Record<stri
 /**
  * The app, open for the current test on a freshly seeded profile connected to GitHub with the flows' token: the
  * core records the account, and the token goes where the app on the profile reads its secrets. When the test
- * finishes, however it ends, the app is closed and the profile removed.
+ * finishes, however it ends, the app is closed and the profile removed. `before` runs on the opened app before
+ * filming starts, to set the first frame (a list scrolled to its row).
  */
-/** `before` runs on the opened app before filming starts, to set the first frame (a list scrolled to its row). */
 export async function freshApp(before?: (browser: Browser) => Promise<unknown>): Promise<RunningApp> {
   const token = flowsToken();
   // A short, fixed place, since the app shows its paths (and recordings film them); one flow runs at a time.
@@ -169,7 +169,7 @@ export async function press(browser: Browser, name: string): Promise<void> {
   // Before asking whether it's clickable, which scrolls to it at once.
   await scrollToMiddle(browser, el);
   await el.waitForClickable(wait);
-  await pointAt(browser, el);
+  await pointAndNoteClick(browser, el);
   await el.click();
   await settle();
 }
@@ -187,7 +187,7 @@ export async function pressHere(browser: Browser, name: string): Promise<void> {
 export async function choose(browser: Browser, label: string, choice: string): Promise<void> {
   const field = await browser.$(`//button[@role="combobox"][@aria-label=${JSON.stringify(label)}]`);
   await field.waitForClickable({ timeout: 15_000, timeoutMsg: `no menu labelled "${label}"` });
-  await pointAt(browser, field);
+  await pointAndNoteClick(browser, field);
   await field.click();
   const option = await browser.$(`//li[@role="option"][starts-with(normalize-space(.), ${JSON.stringify(choice)})]`);
   await option.waitForClickable({ timeout: 15_000, timeoutMsg: `the "${label}" menu has no choice "${choice}"` });

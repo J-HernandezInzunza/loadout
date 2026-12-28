@@ -147,6 +147,18 @@ describe("UiMenu", () => {
     menu.unmount();
   });
 
+  it("keeps the keys when a press on it is let go elsewhere", async () => {
+    const menu = mountMenu();
+    await field(menu).trigger("click");
+    for (const target of [items(menu)[1]!.element, menu.find("[role=listbox]").element, field(menu).element]) {
+      const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+      target.dispatchEvent(press);
+      // Which is what stops a browser from moving the focus.
+      expect(press.defaultPrevented).toBe(true);
+    }
+    menu.unmount();
+  });
+
   it("closes without choosing on Escape, Tab, a second click and a click elsewhere", async () => {
     const menu = mountMenu();
     const closers = [

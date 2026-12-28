@@ -78,7 +78,7 @@ async function stage(browser: Browser, windowCommand: WindowCommand): Promise<vo
   await bringToFront(windowCommand);
 }
 
-/** What pointAt needs of an element: where it is. */
+/** What the pointer needs of an element: where it is. */
 interface Placed {
   getLocation(): Promise<{ x: number; y: number }>;
   getSize(): Promise<{ width: number; height: number }>;
@@ -102,7 +102,8 @@ const distanceToMiddle = (browser: Browser, el: Placed, ms = 0) =>
     (el: HTMLElement, ms: number) => {
       const scrolls = (box: HTMLElement) => box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY);
       let list = el.parentElement;
-      while (list && !scrolls(list)) list = list.parentElement;
+      // A dialog covers the page it's in, so nothing outside it scrolls for what's in it.
+      while (list && !scrolls(list)) list = list.tagName === "DIALOG" ? null : list.parentElement;
       if (!list) return 0;
       const box = list;
       const row = el.getBoundingClientRect();
@@ -151,17 +152,17 @@ export async function scrollUnderPointer(browser: Browser, row: Placed, text: Pl
 export async function pointTo(browser: Browser, el: Placed): Promise<void> {
   if (!paced) return;
   await scrollToMiddle(browser, el);
-  await pause(timing.scroll);
+  await pause(timing.afterScroll);
   pointer = await middleOf(el);
   await pause(timing.glide);
   cue({ point: pointer });
 }
 
 /** The same, and notes the click, which is left to the caller. */
-export async function pointAt(browser: Browser, el: Placed): Promise<void> {
+export async function pointAndNoteClick(browser: Browser, el: Placed): Promise<void> {
   if (!paced) return;
   await scrollToMiddle(browser, el);
-  await pause(timing.scroll);
+  await pause(timing.afterScroll);
   pointer = await middleOf(el);
   await pause(timing.glide);
   cue({ click: pointer });

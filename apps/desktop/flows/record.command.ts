@@ -3,10 +3,11 @@
 // filmed and when. Nothing is drawn on the app: the showcase site adds the captions and pointer from the cue sheet.
 // The screenshots are frames of the film, so both show the same moment.
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cueSheet, type CueSheet, type RawCues } from "./cues.ts";
-import { discard, film, filmSize, prepare, repo } from "./film.ts";
+import { discard, film, filmSize, prepare } from "./film.ts";
+import { repo } from "./profile.ts";
 import { askedStories, readShowcase } from "./story.ts";
 
 const ffmpeg = (...args: string[]) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args], { stdio: "inherit" });
@@ -37,7 +38,8 @@ const { contract, themes, make } = readShowcase();
 const stories = askedStories("record");
 prepare();
 for (const story of stories) {
-  const folder = join(repo, "showcase/recorded", story);
+  const finished = join(repo, "showcase/recorded", story);
+  const folder = `${finished}.new`;
   const manifest = {
     contract,
     version,
@@ -45,7 +47,7 @@ for (const story of stories) {
     uncommitted: git("status", "--porcelain") !== "",
     recorded: new Date().toISOString(),
   };
-  // Emptied first, with the manifest written last, so a recording that stops partway never passes as finished.
+  // Filmed beside the last recording, which it replaces once all of it is there. One that stops partway replaces nothing.
   rmSync(folder, { recursive: true, force: true });
   for (const theme of themes) {
     const take = film(story, theme, folder);
@@ -58,5 +60,7 @@ for (const story of stories) {
     discard(take);
   }
   writeJson(join(folder, "manifest.json"), manifest);
+  rmSync(finished, { recursive: true, force: true });
+  renameSync(folder, finished);
 }
 console.log(`\nRecorded ${stories.join(", ")} to showcase/recorded/. Next, in tools-showcase: npm run showcase -- loadout ${stories.join(" ")}`);

@@ -58,7 +58,7 @@ Done when it prints `Recorded <story> to showcase/recorded/`. The captions and p
    - `choose(b, label, choice)`: opens one of the app's own menus (`UiMenu`) by its label, and picks the choice that starts
      with `choice`. A `UiSelect` opens the system's menu, which a flow can't reach or film.
    - Any other control (a checkbox): find it with `b.$(…)` and `waitForClickable`, then
-     `pointAt(b, el)`, click, `settle()`, so recordings show the cursor reach it.
+     `pointAndNoteClick(b, el)`, click, `settle()`, so recordings show the cursor reach it.
    - `sees(b, text)`: waits for text anywhere on the page, the Commands log included. To show something
      is in one list, read that list's element text instead.
    - In a story, `scene(id)` marks where each scene in `story.json` starts: before the step its caption describes, never

@@ -91,9 +91,11 @@ function onKey(event: KeyboardEvent) {
 </script>
 
 <template>
+  <!-- A press would take the focus off the button, and with it the keys. -->
   <div
     ref="root"
     class="ui-menu"
+    @mousedown.prevent
   >
     <button
       ref="field"

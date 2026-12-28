@@ -13,7 +13,6 @@
   ],
   "stories": [
     "install",
-    "sync",
-    "entry"
+    "sync"
   ]
 }

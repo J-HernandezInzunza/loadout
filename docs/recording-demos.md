@@ -7,7 +7,8 @@ How to make, change and time Loadout's demo videos. It takes two steps:
    captions and pointer. Every app gets the same look there, and it never films.
 
 A **story** is one demo: a script that drives the app (`apps/desktop/flows/<story>.flow.ts`) and its captions
-(`showcase/stories/<story>/story.json`). There are three: `install`, `sync` and `entry`.
+(`showcase/stories/<story>/story.json`). `showcase/showcase.json` lists the ones to make:
+`install` and `sync`. A third, `entry` (sending edits back), is there but not listed for now.
 
 ## The commands
 
@@ -15,11 +16,13 @@ A **story** is one demo: a script that drives the app (`apps/desktop/flows/<stor
 |---|---|---|
 | `npm run record:preview` | watch the stories live, in light, at the pace they're filmed | nothing |
 | `npm run record` | film them | `showcase/recorded/<story>/`: the videos and screenshots, without captions or a pointer |
-| `npm run showcase -- loadout`, in `tools-showcase` | finish what you last recorded | `.showcase/loadout/out/<story>/` there: the finished demos and screenshots |
+| `npm run showcase -- loadout`, in `tools-showcase` | finish what you last recorded | the finished demos and screenshots, in your copy of the site, where Loadout's page shows them |
 
 Each takes story names at the end, for just those: `npm run record -- install`, `npm run showcase -- loadout install`.
-A new recording of a story replaces its last one and leaves the others alone. Git ignores both folders, and nothing goes
-on the site or in the README by itself. None of this touches your real `~/.claude`, your accounts or your installed
+A new recording of a story replaces its last one and leaves the others alone. Git ignores the recordings. The finished
+demos are ordinary changes in `tools-showcase`: look at the page there, then commit them yourself. If they show something
+Loadout hasn't released yet, wait for the release, since the live site won't build with them before it. The README is
+never changed by any of this. None of this touches your real `~/.claude`, your accounts or your installed
 Loadout's data.
 
 ## Changing a demo
@@ -117,10 +120,11 @@ changed since the last one, it says so and builds first (about 40 s).
    it back after.
 2. `npm run record`, or `npm run record -- install` for one story. It rebuilds the debug app (about 40 s), then plays
    each story twice, in light and in dark, on your sharpest display.
-3. It ends with `Recorded install, sync, entry to showcase/recorded/`. If a story fails partway, that story has no
-   finished recording until you record it again; the ones before it are kept.
+3. It ends with `Recorded install, sync to showcase/recorded/`. If a story fails partway, its last recording stays as it
+   was.
 
-`entry` opens a real pull request on the demo repo each time it plays, and closes it at the end.
+**To record `entry`,** add it to `stories` in `showcase/showcase.json`, then `npm run record -- entry`. It opens a real
+pull request on the demo repo each time it plays, so twice per recording, and closes it at the end.
 
 **What a story's folder holds**, for each theme: the film (`light.mp4`), the window's outline (`light.outline.png`), its
 cue sheet (`light.cues.json`: when each scene starts, and where the pointer goes and clicks) and its screenshots
@@ -171,8 +175,8 @@ speed, and saves nothing.
 
 ## 5. Using the videos
 
-- **README or a GitHub comment:** drag the finished `.mp4` from `tools-showcase` into the editor on github.com. GitHub
-  uploads it and puts a link in the text that renders as a player.
+- **README or a GitHub comment:** drag the finished `.mp4` from `src/assets/loadout/demos/` in `tools-showcase` into the
+  editor on github.com. GitHub uploads it and puts a link in the text that renders as a player.
 - **Slack and the rest:** they're ordinary MP4s.
 
 A video shows whatever the app looked like when you recorded it. After a UI change, record again.

@@ -1,6 +1,6 @@
 // An installed copy on its entry page: Send edits back on the drifted copy (a real PR on the demo repo, closed
-// after), then Remove. Also the showcase's entry story, whose scenes and captions are in
-// showcase/stories/entry/story.json.
+// after), then Remove. It's also a story for the showcase, with its scenes and captions in
+// showcase/stories/entry/story.json, but showcase.json doesn't list it for now, so it isn't recorded.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { demoRepo } from "@loadout/sandbox";
