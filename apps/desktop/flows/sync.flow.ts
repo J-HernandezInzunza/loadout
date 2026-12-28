@@ -26,7 +26,7 @@ describe("sync installed entries", () => {
 
     await scene("updates");
     await shot("sync");
-    await linger(read.review);
+    await linger(read.glance);
 
     const view = await b.$('//li[contains(@class, "sync__item")][.//span[normalize-space(.)="code-review"]]//button[normalize-space(.)="View changes"]');
     await view.waitForClickable({ timeout: 15_000, timeoutMsg: "code-review has no View changes button" });
@@ -36,7 +36,7 @@ describe("sync installed entries", () => {
     const removed = await b.$('//span[contains(@class, "diff-file__line--del")][contains(., "End with a one-line verdict")]');
     await removed.waitForExist({ timeout: 15_000, timeoutMsg: "the diff doesn't show code-review's edit as removed" });
     await scene("changes");
-    await linger(read.review);
+    await linger(read.glance);
     await press(b, "Close");
     await linger(read.peek);
 

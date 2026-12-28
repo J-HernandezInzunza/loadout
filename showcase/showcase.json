@@ -1,8 +1,19 @@
 {
   "contract": 1,
   "record": "npm run record",
-  "make": { "shots": true, "demos": true, "gifs": false },
+  "make": {
+    "shots": true,
+    "demos": true,
+    "gifs": false
+  },
   "zoom": false,
-  "themes": ["light", "dark"],
-  "stories": ["install", "sync", "entry"]
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "stories": [
+    "install",
+    "sync",
+    "entry"
+  ]
 }

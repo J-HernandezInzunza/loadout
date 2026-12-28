@@ -18,18 +18,18 @@ describe("install a skill", () => {
     await bringIntoView(b, await b.$('[aria-label="Open test-first"]'), "center");
     await press(b, "Open test-first");
     await scene("source");
-    await linger(read.page);
+    await linger(read.peek);
     await press(b, "Install and set up");
     await sees(b, "Nothing has been written yet");
     expect(existsSync(dest)).toBe(false);
     await scene("preview");
     await shot("install");
-    await linger(read.review);
+    await linger(read.glance);
 
     await press(b, "Install test-first");
     await sees(b, "Installed 1 item");
     await scene("installed");
-    await linger(read.glance);
+    await linger(read.peek);
     expect(existsSync(dest)).toBe(true);
 
     await press(b, "Done");
@@ -38,6 +38,6 @@ describe("install a skill", () => {
     await bringIntoView(b, row, "center");
     await scene("listed");
     await pointUnder(await row.$(".entry-list__status"));
-    await linger(read.glance);
+    await linger(read.peek);
   });
 });
