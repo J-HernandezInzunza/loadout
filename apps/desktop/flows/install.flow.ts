@@ -27,14 +27,14 @@ describe("install a skill", () => {
     await scene("source");
     await pressHere(b, "Open test-first");
     await b.$(".entry-detail__origin").waitForExist({ timeout: 15_000, timeoutMsg: "test-first's page never showed its source" });
-    await linger(read.glance);
+    await linger(read.review);
 
     await scene("preview");
     await press(b, "Install and set up");
     await sees(b, "Nothing has been written yet");
     expect(existsSync(dest)).toBe(false);
     await shot("install");
-    await linger(read.glance);
+    await linger(read.page);
 
     await scene("installed");
     await press(b, "Install test-first");
