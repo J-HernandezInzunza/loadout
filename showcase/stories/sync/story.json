@@ -2,10 +2,8 @@
   "title": "Sync your skills",
   "scenes": [
     { "id": "check", "caption": "Check every copy against its source" },
-    { "id": "updates", "caption": "See what's behind and what you've edited" },
     { "id": "changes", "caption": "Look at any change before you accept it" },
-    { "id": "sync", "caption": "Then update them all in one go" },
-    { "id": "synced", "caption": "Both skills are up to date" }
+    { "id": "sync", "caption": "Then update them all in one go" }
   ],
   "shots": [
     {

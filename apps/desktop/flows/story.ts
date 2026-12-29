@@ -15,6 +15,8 @@ export interface Showcase {
   zoom: boolean;
   themes: Theme[];
   stories: string[];
+  /** what can change without a film needing a new release: nothing the released app uses */
+  demoFiles?: string[];
 }
 
 export interface Scene {

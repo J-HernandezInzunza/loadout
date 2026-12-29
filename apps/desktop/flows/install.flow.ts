@@ -41,8 +41,6 @@ describe("install a skill", () => {
     await sees(b, "Installed 1 item");
     await linger(read.peek);
     expect(existsSync(dest)).toBe(true);
-
-    await scene("listed");
     await press(b, "Done");
     // Still narrowed to the team catalog, as it was left.
     const installed = await b.$(row("installed"));

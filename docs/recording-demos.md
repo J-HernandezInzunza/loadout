@@ -20,10 +20,11 @@ A **story** is one demo: a script that drives the app (`apps/desktop/flows/<stor
 
 Each takes story names at the end, for just those: `npm run record -- install`, `npm run showcase -- loadout install`.
 A new recording of a story replaces its last one and leaves the others alone. Git ignores the recordings. The finished
-demos are ordinary changes in `tools-showcase`: look at the page there, then commit them yourself. If they show something
-Loadout hasn't released yet, wait for the release, since the live site won't build with them before it. The README is
-never changed by any of this. None of this touches your real `~/.claude`, your accounts or your installed
-Loadout's data.
+demos are ordinary changes in `tools-showcase`: look at the page there, then commit them yourself. If they show
+something Loadout hasn't released yet, wait for the release, since the live site won't build with them before it. A
+change to the demos alone needs no release: `demoFiles` in `showcase/showcase.json` lists what counts as one, beside
+`showcase/`. The README is never changed by any of this. None of this touches your real `~/.claude`, your accounts or
+your installed Loadout's data.
 
 ## Changing a demo
 
@@ -48,7 +49,7 @@ await linger(read.glance);               // time to read what came up
 - A click that comes just before a `scene` belongs to the caption before it. If that's not what it describes, move it below.
 - **The pointer only moves to get to its next click.** It never points things out: the caption does that. When the next
   click is in a list, `scrollUnderPointer` rests the pointer on it and `pressHere` clicks it right there.
-- A scene with nothing to click is a `linger`, so its page can be read.
+- What a click brings up stays under its caption. It's held with a `linger`, not given a scene of its own.
 - A `linger` at the end of a scene is time to read before the next caption. The waits around a caption are otherwise the
   site's own (`npm run showcase:preview -- loadout` in `tools-showcase`), so a shorter one than those changes nothing.
 
