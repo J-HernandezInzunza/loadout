@@ -14,5 +14,9 @@
   "stories": [
     "install",
     "sync"
+  ],
+  "demoFiles": [
+    "apps/desktop/flows",
+    "docs/recording-demos.md"
   ]
 }

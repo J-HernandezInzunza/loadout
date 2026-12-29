@@ -24,22 +24,26 @@ describe("sync installed entries", () => {
     const waiting = await b.$(listed("release-notes"));
     await waiting.waitForExist({ timeout: 15_000, timeoutMsg: "release-notes isn't listed to update" });
     expect(readFileSync(copy, "utf8")).not.toContain(newLine);
-
-    await scene("updates");
     await shot("sync");
     await linger(read.glance);
 
     await scene("changes");
-    const view = await b.$(`${listed("code-review")}//button[normalize-space(.)="View changes"]`);
-    await view.waitForClickable({ timeout: 15_000, timeoutMsg: "code-review has no View changes button" });
-    await pointAndNoteClick(b, view);
-    await view.click();
-    await settle();
-    const removed = await b.$('//span[contains(@class, "diff-file__line--del")][contains(., "End with a one-line verdict")]');
-    await removed.waitForExist({ timeout: 15_000, timeoutMsg: "the diff doesn't show code-review's edit as removed" });
-    await linger(read.glance);
-    await press(b, "Close");
-    await linger(read.peek);
+    // The edit that syncing would discard, then the line it would bring in.
+    for (const [name, kind, line] of [
+      ["code-review", "del", "End with a one-line verdict"],
+      ["release-notes", "add", newLine],
+    ] as const) {
+      const view = await b.$(`${listed(name)}//button[normalize-space(.)="View changes"]`);
+      await view.waitForClickable({ timeout: 15_000, timeoutMsg: `${name} has no View changes button` });
+      await pointAndNoteClick(b, view);
+      await view.click();
+      await settle();
+      const changed = await b.$(`//span[contains(@class, "diff-file__line--${kind}")][contains(., "${line}")]`);
+      await changed.waitForExist({ timeout: 15_000, timeoutMsg: `${name}'s changes don't show "${line}"` });
+      await linger(read.glance);
+      await press(b, "Close");
+      await linger(read.peek);
+    }
 
     await scene("sync");
     // A checkbox, which press can't reach: code-review's local edits are what Sync would discard.
@@ -49,8 +53,6 @@ describe("sync installed entries", () => {
     await settle();
     await press(b, "Sync 2 entries");
     await sees(b, "Synced 2 skills");
-
-    await scene("synced");
     await linger(read.glance);
     expect(readFileSync(copy, "utf8")).toContain(newLine);
   });
